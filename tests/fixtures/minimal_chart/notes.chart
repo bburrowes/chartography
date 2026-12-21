@@ -1,0 +1,45 @@
+[Song]
+{
+  Name = "Chart name"
+  Resolution = 192
+}
+[SyncTrack]
+{
+  0 = TS 4
+  0 = B 120000
+  768 = TS 7 3
+  768 = B 150325
+}
+[Events]
+{
+  0 = E "section Intro"
+  768 = E "phrase_start"
+  768 = E "lyric Hel-"
+  864 = E "lyric lo"
+  960 = E "phrase_end"
+}
+[ExpertSingle]
+{
+  0 = N 0 0
+  48 = N 1 0
+  96 = N 2 0
+  96 = N 5 0
+  192 = N 0 96
+  192 = N 1 192
+  384 = S 2 193
+  384 = N 7 0
+  384 = E solo
+  576 = N 4 0
+  576 = N 6 0
+  576 = E soloend
+}
+[ExpertDrums]
+{
+  0 = N 0 0
+  0 = N 2 0
+  0 = N 66 0
+  96 = N 32 0
+  192 = N 1 0
+  192 = N 40 0
+  384 = N 4 0
+}

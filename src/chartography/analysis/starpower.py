@@ -11,7 +11,7 @@ A drum path is therefore a choice to take or skip each fill that appears.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Final, cast
 
 from chartography.analysis._drum_path import DrumPathFinder
@@ -19,7 +19,7 @@ from chartography.analysis._drum_score import PADS_LEFT_TO_RIGHT, score_drums
 from chartography.analysis._fret_path import FretPathFinder
 from chartography.analysis._fret_score import FretScore
 from chartography.analysis.rules import CLONE_HERO, ScoringRules
-from chartography.analysis.scoring import base_score
+from chartography.analysis.scoring import base_score, solo_bonuses
 from chartography.model import (
     AnyTrack,
     Difficulty,
@@ -160,10 +160,12 @@ class StarPowerPath:
 
     Attributes:
         activations: Activations in order.
-        score: Total score for the path, without solo bonuses.
+        score: Score for the path without solo bonuses, which is what average
+            multipliers are measured with.
         unused_phrases: Phrases collected after the last activation.
         note_bonus: Part of the score that does not count towards the average
             multiplier.
+        solo_bonus: Bonus for hitting every note of every solo.
 
     Example:
         >>> first = Activation(7680, 10752, phrases=2)
@@ -176,6 +178,20 @@ class StarPowerPath:
     score: int = 0
     unused_phrases: int = 0
     note_bonus: int = 0
+    solo_bonus: int = 0
+
+    @property
+    def total_score(self) -> int:
+        """The highest score possible, solo bonuses included.
+
+        Returns:
+            ``score`` and ``solo_bonus`` together.
+
+        Example:
+            >>> StarPowerPath(score=250_000, solo_bonus=4_600).total_score
+            254600
+        """
+        return self.score + self.solo_bonus
 
     @property
     def notation(self) -> str:
@@ -342,15 +358,21 @@ def optimize(
 
     Returns:
         The best path. It has no activations if star power is never available.
+        Its ``total_score`` includes solo bonuses, and its ``score`` does not.
 
     Example:
         >>> path = optimize(track, song.tempo_map)  # doctest: +SKIP
         >>> path.notation  # doctest: +SKIP
         '0-1-0'
+        >>> path.total_score  # doctest: +SKIP
+        312450
     """
     if track.key.instrument is Instrument.DRUMS:
-        return _optimize_drums(cast(Track[DrumNote], track), tempo_map, rules, settings)
-    return _optimize_frets(cast(Track[FretNote], track), tempo_map, rules, settings)
+        path = _optimize_drums(cast(Track[DrumNote], track), tempo_map, rules, settings)
+    else:
+        path = _optimize_frets(cast(Track[FretNote], track), tempo_map, rules, settings)
+    solos = solo_bonuses(track, rules=rules, double_kick=settings.double_kick)
+    return replace(path, solo_bonus=sum(solo.points for solo in solos))
 
 
 def _star_power(track: AnyTrack) -> list[Phrase]:

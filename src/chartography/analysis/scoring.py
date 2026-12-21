@@ -3,12 +3,23 @@
 from __future__ import annotations
 
 import math
+from collections.abc import Sequence
+from dataclasses import dataclass
 from typing import cast
 
 from chartography.analysis._drum_score import score_drums
 from chartography.analysis._fret_score import FretScore
 from chartography.analysis.rules import CLONE_HERO, ScoringRules
-from chartography.model import AnyTrack, DrumNote, FretNote, Instrument, TempoMap, Track
+from chartography.model import (
+    AnyTrack,
+    DrumFlag,
+    DrumNote,
+    FretNote,
+    Instrument,
+    PhraseKind,
+    TempoMap,
+    Track,
+)
 
 
 def base_score(
@@ -46,6 +57,77 @@ def base_score(
         double_kick=double_kick,
     )
     return sum(chord.unmultiplied for chord in chords)
+
+
+@dataclass(frozen=True, slots=True)
+class SoloBonus:
+    """The bonus for hitting every note of one solo.
+
+    Attributes:
+        start_tick: Start of the solo.
+        last_tick: Its last note, where the game awards the bonus.
+        notes: Notes counted, with chords counted once on fretted instruments
+            and every pad counted on drums.
+        points: The bonus.
+
+    Example:
+        >>> SoloBonus(start_tick=768, last_tick=1536, notes=12, points=1200).points
+        1200
+    """
+
+    start_tick: int
+    last_tick: int
+    notes: int
+    points: int
+
+
+def solo_bonuses(
+    track: AnyTrack,
+    *,
+    rules: ScoringRules = CLONE_HERO,
+    double_kick: bool = True,
+) -> list[SoloBonus]:
+    """Work out the bonus for each solo, when every note in it is hit.
+
+    Solos that overlap count as one, as in Clone Hero. A solo with no notes
+    earns nothing and is left out.
+
+    Args:
+        track: Track to score.
+        rules: Scoring rules to use.
+        double_kick: Whether double kick notes are played, and so count.
+
+    Returns:
+        The solos in tick order.
+
+    Example:
+        >>> sum(solo.points for solo in solo_bonuses(track))  # doctest: +SKIP
+        4600
+    """
+    spans: list[list[int]] = []
+    for phrase in sorted(track.phrases, key=lambda item: item.tick):
+        if phrase.kind is not PhraseKind.SOLO:
+            continue
+        if spans and phrase.tick < spans[-1][1]:
+            spans[-1][1] = max(spans[-1][1], phrase.end)
+        else:
+            spans.append([phrase.tick, phrase.end])
+    drums = track.key.instrument is Instrument.DRUMS
+    found = []
+    for start, end in spans:
+        inside = track.between(start, end)
+        if drums:
+            notes = sum(
+                1
+                for note in cast(Sequence[DrumNote], inside)
+                for _, _, flags in note.pads
+                if double_kick or DrumFlag.DOUBLE_KICK not in flags
+            )
+        else:
+            notes = len(inside)
+        if notes:
+            found.append(SoloBonus(start, inside[-1].tick, notes, notes * rules.solo_note_points))
+    return found
 
 
 def star_cutoffs(

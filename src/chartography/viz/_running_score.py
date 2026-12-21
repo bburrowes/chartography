@@ -9,13 +9,16 @@ from typing import cast
 from chartography.analysis._drum_score import score_drums
 from chartography.analysis._fret_score import FretScore
 from chartography.analysis.rules import ScoringRules
-from chartography.analysis.scoring import base_score
+from chartography.analysis.scoring import base_score, solo_bonuses
 from chartography.analysis.starpower import PathSettings, StarPowerPath
 from chartography.model import AnyTrack, DrumNote, FretNote, Instrument, TempoMap, Track
 
 
 class RunningScore:
-    """Scores just before each tick, including star power but not solo bonuses."""
+    """Scores just before each tick, including star power and solo bonuses.
+
+    A solo's bonus is counted from just after its last note, where games award it.
+    """
 
     def __init__(
         self,
@@ -28,6 +31,9 @@ class RunningScore:
         self._path = path
         self._factor = rules.star_power_factor
         self.base = base_score(track, tempo_map, rules=rules, double_kick=settings.double_kick)
+        solos = solo_bonuses(track, rules=rules, double_kick=settings.double_kick)
+        self._solo_ticks = [solo.last_tick for solo in solos]
+        self._solo_totals = [0, *accumulate(solo.points for solo in solos)]
         self._frets: FretScore | None = None
         self._bonus = [0]
         if track.key.instrument is Instrument.DRUMS:
@@ -56,6 +62,7 @@ class RunningScore:
         total = plain
         if self._frets is not None:
             total += self._bonus[bisect_left(self._ticks, tick)]
+        total += self._solo_totals[bisect_left(self._solo_ticks, tick)]
         for item in self._path.activations:
             if tick > item.end_tick:
                 total += item.gain

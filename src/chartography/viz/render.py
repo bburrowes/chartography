@@ -92,7 +92,7 @@ def render_path(
 
     Adds activations and a running score for each measure to the highway. The
     path notation, score and average multiplier are at the top of the first
-    page. Scores leave out solo bonuses.
+    page. Scores include solo bonuses, and the average multiplier leaves them out.
 
     Args:
         track: Track to draw.
@@ -119,7 +119,9 @@ def render_path(
     from chartography.viz._running_score import RunningScore
 
     score = RunningScore(track, tempo_map, path, rules, settings)
-    summary = f"{rules.name}   Path: {path.notation or 'none'}   Score: {path.score:,}"
+    summary = f"{rules.name}   Path: {path.notation or 'none'}   Score: {path.total_score:,}"
+    if path.solo_bonus:
+        summary += f" ({path.solo_bonus:,} from solos)"
     if score.base:
         average = int((path.score - path.note_bonus) * 1000 / score.base) / 1000
         summary += f"   Average multiplier: {average:.3f}x"

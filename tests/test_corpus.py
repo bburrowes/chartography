@@ -17,8 +17,9 @@ import pytest
 import chartography
 from chartography import ChartParseError, Difficulty, Instrument, TempoMap, Track, TrackKey
 from chartography.analysis.rules import CLONE_HERO
+from chartography.analysis.scoring import solo_bonuses
 from chartography.analysis.starpower import PathSettings, average_multiplier
-from chartography.model import AnyTrack, DrumKit, DrumNote, PhraseKind
+from chartography.model import AnyTrack, DrumKit, DrumNote
 
 CORPUS = os.environ.get("CHARTOGRAPHY_CORPUS", "")
 SAMPLE_SIZE = 200
@@ -128,8 +129,7 @@ def test_scoring_matches_a_real_score() -> None:
 
 def test_guitar_scoring_matches_a_real_score() -> None:
     guitar, tempo_map = load_glitch(Instrument.GUITAR)
-    solos = [phrase for phrase in guitar.phrases if phrase.kind is PhraseKind.SOLO]
-    solo_notes = sum(len(guitar.between(solo.tick, solo.end)) for solo in solos)
+    solos = sum(solo.points for solo in solo_bonuses(guitar))
     result = average_multiplier(guitar, tempo_map)
     # This was a bot run, which does not get the bonus for playing cleanly.
-    assert result.score_without_sp - result.note_bonus + 100 * solo_notes == 184_177
+    assert result.score_without_sp - result.note_bonus + solos == 184_177

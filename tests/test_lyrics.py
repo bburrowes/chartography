@@ -10,10 +10,18 @@ import pytest
 
 from chartography import ChartError, Instrument, Song, TempoMap
 from chartography.analysis import profanity
-from chartography.analysis.lyrics import find_words, words
+from chartography.analysis.lyrics import find_words, lines, words
 from chartography.analysis.profanity import find_profanity
 from chartography.edit import mark_explicit
-from chartography.model import Lyric, Metadata, VocalNote, VocalTrack
+from chartography.model import (
+    Lyric,
+    Metadata,
+    Phrase,
+    PhraseKind,
+    TextEvent,
+    VocalNote,
+    VocalTrack,
+)
 
 LIST = [
     {"match": "blar*g|blar gy", "tags": ["racial"], "severity": 3},
@@ -53,6 +61,41 @@ def test_vocal_parts_are_included() -> None:
     notes = [VocalNote(0, 10, 60, "sung#")]
     song.vocals[Instrument.HARMONY_1] = VocalTrack(Instrument.HARMONY_1, notes)
     assert [word.text for word in words(song)] == ["sung", "global"]
+
+
+def test_lines_follow_the_chart_phrases() -> None:
+    song = sing("<i>Hel-", "+", "lo</i>,", "kick=", "drum#", "one_two", "a\u00a7b", "-", "end")
+    song.events = [
+        TextEvent(1, "phrase_start"),  # "Hel-" comes before it, so is on its own line.
+        TextEvent(4, "phrase_end"),
+        TextEvent(5, "phrase_start"),
+        TextEvent(7, "phrase_start"),  # A start also ends the phrase before.
+    ]
+    assert [(line.tick, line.text) for line in lines(song)] == [
+        (0, "Hel"),
+        (1, "lo, kick-"),  # The phrase starts with a slide.
+        (4, "drum"),  # Between phrases.
+        (5, "one two a\u203fb"),
+        (7, "end"),
+    ]
+
+
+def test_lines_without_phrases_are_one_line() -> None:
+    assert [line.text for line in lines(sing("Hel-", "lo", "world"))] == ["Hello world"]
+    assert lines(sing()) == []
+
+
+def test_lines_of_midi_vocals_use_their_phrases() -> None:
+    song = sing("ignored")
+    notes = [VocalNote(t, 10, 60, text) for t, text in enumerate(["Hel-", "lo", "there", "you"])]
+    phrases = [
+        Phrase(0, 2, PhraseKind.LYRICS),
+        Phrase(0, 2, PhraseKind.LYRICS),  # Marked twice, as with both MIDI notes.
+        Phrase(2, 2, PhraseKind.LYRICS),
+        Phrase(0, 4, PhraseKind.STAR_POWER),
+    ]
+    song.vocals[Instrument.VOCALS] = VocalTrack(Instrument.VOCALS, notes, phrases=phrases)
+    assert [line.text for line in lines(song)] == ["Hello", "there you"]
 
 
 def test_finding_words() -> None:

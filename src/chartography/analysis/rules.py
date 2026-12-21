@@ -55,6 +55,10 @@ class ScoringRules:
             close together the notes are, instead of ``hit_window_seconds``.
         star_cutoffs: Average multiplier needed for each number of stars. Empty
             if the game does not base stars on the average multiplier.
+        solo_note_points: Bonus for each note of a solo, when every note in it
+            is hit. A fretted chord is one note, and on drums every pad is one,
+            kicks included. Nothing multiplies it, and it does not count towards
+            the average multiplier.
 
     Example:
         >>> from dataclasses import replace
@@ -88,6 +92,7 @@ class ScoringRules:
     star_cutoffs: Mapping[int, float] = field(
         default_factory=lambda: MappingProxyType({3: 1.0, 4: 2.0, 5: 2.8, 6: 3.6, 7: 4.4})
     )
+    solo_note_points: int = 100
 
     def points_for_drum(self, flags: DrumFlag, *, pro: bool, dynamics: bool = True) -> int:
         """Score one pad hit at a 1x multiplier.
@@ -152,6 +157,9 @@ sustains, combo, base scores and the clean play bonus (``note_bonus``) agree.
 Nobody has gained more star power than the best path allows, and on several
 charts the best players gain exactly as much.
 
+The solo bonus of 100 points a note is as CHOpt and its SightRead library have it,
+with chords counted once on fretted instruments and every pad counted on drums.
+
 ``fill_delay_measures`` comes from those scores too. CHOpt uses 2 seconds, which
 is the same at 120 BPM in 4/4. But players have used fills 1.56 seconds after a
 phrase at a fast tempo (1.13 measures), and none have used some that were 1.69
@@ -174,6 +182,9 @@ YARG: Final = ScoringRules(
     star_cutoffs=MappingProxyType({}),
 )
 """YARG rules, from its source code. Not checked against in-game scores.
+
+Its solo bonus is also 100 points a note when the whole solo is hit, falling to
+nothing at 60% of the notes. Only a full combo is scored here.
 
 There are no star cutoffs, because YARG compares scores with a base score that
 already includes combo, using different cutoffs for each instrument.

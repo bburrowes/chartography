@@ -188,4 +188,23 @@ def test_running_score_ends_at_the_path_score(name: str, rules: Any) -> None:
     values = [score.before(tick) for tick in ticks]
     assert values[0] == 0
     assert values == sorted(values)
-    assert values[-1] == path.score
+    assert values[-1] == path.total_score  # Solo bonuses included.
+
+
+def test_running_score_adds_a_solo_after_its_last_note() -> None:
+    green = ((Fret.GREEN, 0),)
+    notes = [FretNote(tick, green) for tick in (0, 192, 384, 576)]
+    track = Track(
+        TrackKey(Instrument.GUITAR, Difficulty.EXPERT),
+        notes,
+        [Phrase(192, 200, PhraseKind.SOLO)],  # The notes at 192 and 384.
+        hopo_threshold=65,
+    )
+    path = optimize(track, TEMPO)
+    score = RunningScore(track, TEMPO, path, CLONE_HERO, PERFECT)
+    plain = Track(track.key, notes, hopo_threshold=65)
+    without = RunningScore(plain, TEMPO, optimize(plain, TEMPO), CLONE_HERO, PERFECT)
+    assert path.solo_bonus == 200
+    # Awarded once the solo's last note, at 384, is hit.
+    assert [score.before(t) - without.before(t) for t in (0, 384, 385, 10_000)] == [0, 0, 200, 200]
+    assert score.before(10_000) == path.total_score == path.score + 200

@@ -33,6 +33,7 @@ for instrument, result in starpower.average_multipliers(song).items():
 yarg = starpower.average_multipliers(song, rules=cg.YARG)
 
 path = starpower.optimize(track, song.tempo_map)
+print(path.notation, path.total_score)  # The score includes solo bonuses; averages leave them out.
 for number, page in enumerate(render_path(track, song.tempo_map, path, song=song), start=1):
     page.save(f"path-{number}.png")
 ```

@@ -5,6 +5,7 @@ At 120 BPM in 4/4 with a resolution of 192, a measure is 768 ticks and 2 seconds
 
 import math
 import random
+from dataclasses import replace
 from itertools import combinations
 
 import pytest
@@ -107,6 +108,10 @@ def test_only_bass_goes_past_four_in_yarg() -> None:
 def test_average_leaves_out_the_note_bonus() -> None:
     result = average_multiplier(chart(beats(200)), TEMPO)
     assert result.note_bonus == 2 * 800
+    rules = replace(CLONE_HERO, note_bonus=0)
+    plain = average_multiplier(chart(beats(200)), TEMPO, rules=rules)
+    assert result.score_without_sp == plain.score_without_sp + 2 * 800
+    assert result.average_without_sp == plain.average_without_sp
     assert result.average_without_sp is not None and result.average_without_sp < 4
 
 

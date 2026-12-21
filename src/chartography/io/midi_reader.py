@@ -293,7 +293,8 @@ def _lane_phrases(
 
 def _fills(part: _Part, coda_tick: int | None) -> tuple[list[MidiNote], list[MidiNote]]:
     """Split fill markers into ordinary fills and big rock endings."""
-    markers = [note for pitch in codes.FILL_PITCHES for note in part.take(pitch)]
+    # There should be five markers, but games only look at the first.
+    markers = [part.take(pitch) for pitch in codes.FILL_PITCHES][0]
     ordinary = [note for note in markers if coda_tick is None or note.tick < coda_tick]
     endings = [note for note in markers if coda_tick is not None and note.tick >= coda_tick]
     return ordinary, endings

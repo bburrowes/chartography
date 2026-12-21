@@ -11,10 +11,11 @@ const phrases = list => list.map(p => [p.tick, p.length])
 for (const { folder, modifiers } of JSON.parse(readFileSync(0, 'utf8'))) {
 	const out = { folder }
 	try {
-		const wanted = readdirSync(folder).filter(name => /^(notes\.(chart|mid)|song\.ini)$/i.test(name))
-		const files = wanted.map(name => ({
-			fileName: name.toLowerCase(),
-			data: new Uint8Array(readFileSync(join(folder, name))),
+		const names = readdirSync(folder, { withFileTypes: true }).filter(f => f.isFile()).map(f => f.name).sort()
+		const files = names.map(name => ({
+			fileName: name,
+			// The contents of other files, such as audio, are not looked at.
+			data: new Uint8Array(/\.(chart|mid|ini)$|^album\./i.test(name) ? readFileSync(join(folder, name)) : []),
 		}))
 		const scanned = scanChartFolder(files, { includeMd5: false })
 		out.issues = (scanned.notesData?.chartIssues ?? []).map(issue => [
@@ -23,8 +24,10 @@ for (const { folder, modifiers } of JSON.parse(readFileSync(0, 'utf8'))) {
 			issue.difficulty,
 			/^\[([^\]]*)\]/.exec(issue.description)?.[1] ?? null,
 		])
-		const chart = files.find(file => file.fileName === 'notes.chart') ?? files.find(file => file.fileName === 'notes.mid')
-		const parsed = parseChartFile(chart.data, chart.fileName.split('.')[1], modifiers)
+		out.folderIssues = scanned.folderIssues.map(issue => issue.folderIssue)
+		out.metadataIssues = scanned.metadataIssues.map(issue => [issue.metadataIssue, /"(\w+)"/.exec(issue.description)?.[1]])
+		const chart = files.find(file => /^notes\.mid$/i.test(file.fileName)) ?? files.find(file => /^notes\.chart$/i.test(file.fileName))
+		const parsed = parseChartFile(chart.data, chart.fileName.split('.')[1].toLowerCase(), modifiers)
 		out.sections = parsed.sections.map(s => [s.tick, s.name])
 		out.tracks = parsed.trackData.map(track => ({
 			instrument: track.instrument,

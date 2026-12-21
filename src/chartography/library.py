@@ -1,7 +1,8 @@
 """Working with folders that contain many songs.
 
 ``scan`` finds songs and reads their titles and settings, which is fast.
-``measure`` also loads each chart and calculates something from it.
+``measure`` also loads each chart and calculates something from it, and ``check``
+looks for mistakes.
 """
 
 from __future__ import annotations
@@ -16,7 +17,8 @@ from os import PathLike
 from pathlib import Path
 from typing import Generic, TypeVar
 
-from chartography.errors import ChartError
+from chartography.analysis.files import validate_folder
+from chartography.errors import ChartError, Diagnostic
 from chartography.io import choose_chart, load, load_metadata
 from chartography.model import Metadata, Song, TrackKey
 
@@ -153,6 +155,44 @@ def measure(
     # Sets cannot always be told apart from other collections once copied.
     calculate = partial(_measure_entry, function, None if tracks is None else tuple(tracks))
     return _run_in_order(ProcessPoolExecutor(workers), calculate, entries, workers)
+
+
+def check(
+    entries: Iterable[SongEntry], *, workers: int | None = None
+) -> Iterator[Measurement[list[Diagnostic]]]:
+    """Check many song folders for mistakes.
+
+    Like ``measure``, this uses several processes, so a script must call it under
+    ``if __name__ == "__main__":``.
+
+    Args:
+        entries: Songs to check, usually from ``scan``.
+        workers: Number of processes. Uses up to four by default.
+
+    Returns:
+        An iterator with one result for each entry, in the same order. The value
+        is what ``chartography.analysis.files.validate_folder`` finds.
+
+    Raises:
+        ValueError: If ``workers`` is not positive.
+
+    Example:
+        >>> for result in check(scan("D:/Songs")):  # doctest: +SKIP
+        ...     for problem in result.value or []:
+        ...         if problem.code == "background-size":
+        ...             print(result.entry.path.parent, problem.message)
+    """
+    if workers is None:
+        workers = min(os.cpu_count() or 1, 4)
+    _check_workers(workers)
+    return _run_in_order(ProcessPoolExecutor(workers), _check_entry, entries, workers)
+
+
+def _check_entry(entry: SongEntry) -> Measurement[list[Diagnostic]]:
+    try:
+        return Measurement(entry, validate_folder(entry.path.parent))
+    except Exception as error:  # One bad song must not stop the others.
+        return Measurement(entry, error=_as_chart_error(error))
 
 
 def _check_workers(workers: int) -> None:

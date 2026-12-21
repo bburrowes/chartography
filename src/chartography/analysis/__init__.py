@@ -5,9 +5,10 @@
 - ``scoring``: base score and star cutoffs.
 - ``starpower``: optimal paths and average multipliers.
 - ``validation``: charting mistakes.
+- ``files``: mistakes in files, images and ``song.ini``.
 - ``rules``: scoring rules for each game.
 """
 
-from chartography.analysis import hopo, rules, scoring, starpower, stats, validation
+from chartography.analysis import files, hopo, rules, scoring, starpower, stats, validation
 
-__all__ = ["hopo", "rules", "scoring", "starpower", "stats", "validation"]
+__all__ = ["files", "hopo", "rules", "scoring", "starpower", "stats", "validation"]

@@ -21,7 +21,8 @@ class ScoringRules:
         note_points: Points for each fretted note in a chord at 1x.
         note_bonus: Points for each fretted note that nothing multiplies. A
             chord with uneven sustains earns it for every lane. It does not
-            count towards the average multiplier.
+            count towards the average multiplier. CHOpt calls it the clean play
+            bonus.
         sustain_points_per_beat: Points for each beat held at 1x. A chord held
             for one beat earns this once, not once per note.
         whole_sustain_steps: Whether the gap between sustain points is rounded
@@ -145,8 +146,13 @@ with double kicks and every dynamic hit, without using star power. The game
 showed an average multiplier of 3.963x for it. That matches a base score of
 98,930, with 3.9637 cut to three decimals instead of rounded.
 
-The rules for fretted instruments follow CHOpt and are not yet checked against
-a real score.
+The rules for notes, sustains and combo on fretted instruments reproduce another
+one: 184,177 for a full combo of the same song on Expert guitar without star
+power. That is 162,777, and 100 for each of the 214 notes in its solo. It was a
+bot run, and did not get the 2 points for each note that `note_bonus` adds.
+Those follow CHOpt, and are not yet checked against a score by a person.
+
+How much star power adds has not been checked against a real score.
 """
 
 YARG: Final = ScoringRules(

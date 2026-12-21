@@ -59,6 +59,19 @@ if __name__ == "__main__":  # Needed, because measure() starts other processes.
 
 Songs without that track give a result with `error` set.
 
+### Checking for mistakes
+
+```python
+from chartography.analysis.files import validate_folder
+
+for problem in validate_folder("path/to/song folder"):
+    print(problem.severity.name, problem.source, problem.message)
+```
+
+This checks the chart, `song.ini`, audio names, album art, video and background images.
+`library.check()` does the same for many songs. To check only a loaded chart, use
+`chartography.analysis.validation.validate(song)`.
+
 ## How it fits together
 
 ```
@@ -94,8 +107,8 @@ separated by `;` on Windows or `:` elsewhere. A fixed sample is used unless
 ## Credits
 
 - [scan-chart](https://github.com/Geomitron/scan-chart) by Geomitron (MIT licence), the
-  library behind [Bridge](https://github.com/Geomitron/Bridge). `validate()` is a port of
-  its checks, and the chart readers follow its rules, which match Clone Hero's.
+  library behind [Bridge](https://github.com/Geomitron/Bridge). `validate()` and
+  `validate_folder()` are ports of its checks, and the chart readers follow its rules, which match Clone Hero's.
 - [GuitarGame_ChartFormats](https://github.com/TheNathannator/GuitarGame_ChartFormats) by
   TheNathannator, for documenting the file formats.
 - [CHOpt](https://github.com/GenericMadScientist/CHOpt) by GenericMadScientist, for showing

@@ -103,6 +103,6 @@ def test_metadata_when_the_song_section_is_not_first(tmp_path: Path) -> None:
 
 def test_choosing_a_chart() -> None:
     assert choose_chart(["2x.mid", "Notes.MID", "original.mid"]) == "Notes.MID"
-    assert choose_chart(["notes.mid", "notes.chart"]) == "notes.chart"
+    assert choose_chart(["notes.mid", "notes.chart"]) == "notes.mid"
     assert choose_chart(["Song [N].chart", "Song [Y].chart"]) == "Song [Y].chart"
     assert choose_chart(["song.ini", "guitar.ogg"]) is None

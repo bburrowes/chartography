@@ -86,7 +86,8 @@ def validate(song: Song) -> list[Diagnostic]:
     - ``INFO``: breaks a modern charting standard. Standards have changed over
       time, so older and official charts have many of these.
 
-    Problems with audio, images and file names are not checked.
+    To check audio, images and ``song.ini`` as well, use
+    ``chartography.analysis.files.validate_folder``.
 
     Args:
         song: Song to check.
@@ -112,6 +113,24 @@ def validate(song: Song) -> list[Diagnostic]:
     return sorted(found, key=lambda item: -1 if item.tick is None else item.tick)
 
 
+def has_vocals(song: Song) -> bool:
+    """Whether there are vocal notes, and not only lyrics.
+
+    Args:
+        song: Song to check.
+
+    Returns:
+        ``True`` if a vocal track has at least one note.
+
+    Example:
+        >>> from chartography.model import Lyric, Metadata, TempoMap
+        >>> has_vocals(Song(Metadata(), TempoMap(192), lyric_events=[Lyric(0, "Oh")]))
+        False
+    """
+    # Lyrics without a note have no length.
+    return any(note.length for part in song.vocals.values() for note in part.notes)
+
+
 def _problem(code: str, tick: int | None = None, source: str | None = None) -> Diagnostic:
     severity, message = _PROBLEMS[code]
     return Diagnostic(severity, code, message, tick, source)
@@ -130,10 +149,7 @@ def _check_song(song: Song) -> Iterator[Diagnostic]:
         yield _problem("missing-metadata")
     last = max((track.notes[-1].tick for track in song.tracks.values() if track.notes), default=0)
     played = any(track.notes for track in song.tracks.values())
-    sung = any(
-        phrase.kind is PhraseKind.LYRICS for v in song.vocals.values() for phrase in v.phrases
-    )
-    if not played and not sung:
+    if not played and not has_vocals(song):
         yield _problem("no-notes")
     if not song.sections:
         yield _problem("no-sections")

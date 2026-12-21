@@ -22,6 +22,7 @@ from chartography.model import (
     TempoChange,
     TextEvent,
     TimeSignature,
+    VocalNote,
     VocalTrack,
 )
 
@@ -95,9 +96,12 @@ def test_song_problems() -> None:
 
 
 def test_vocals_count_as_something_to_play() -> None:
-    phrases = [Phrase(0, 100, PhraseKind.LYRICS)]
-    vocals = {Instrument.VOCALS: VocalTrack(Instrument.VOCALS, phrases=phrases)}
-    assert codes(song(vocals=vocals)) == []
+    def with_note(vocal: VocalNote) -> list[str]:
+        part = VocalTrack(Instrument.VOCALS, [vocal])
+        return codes(song(vocals={Instrument.VOCALS: part}))
+
+    assert with_note(VocalNote(0, 96, 60, "Oh")) == []
+    assert with_note(VocalNote(0, 0, None, "Oh")) == ["no-notes"]  # Only a lyric.
 
 
 def test_end_events_and_lyrics() -> None:

@@ -35,8 +35,8 @@ def choose_chart(names: Iterable[str]) -> str | None:
 
     Returns:
         The best chart, or ``None`` if there is none. A file named ``notes`` is
-        best, then one marked as having forced notes. ``.chart`` is preferred
-        over ``.mid``.
+        best, then one marked as having forced notes. ``.mid`` is preferred
+        over ``.chart``, as in Clone Hero.
 
     Example:
         >>> choose_chart(["original.mid", "notes.mid", "song.ini"])
@@ -46,7 +46,7 @@ def choose_chart(names: Iterable[str]) -> str | None:
     def preference(name: str) -> tuple[bool, bool, bool, str]:
         stem, suffix = os.path.splitext(name.lower())
         forced = stem.endswith(("[y]", "[f]", "(y)", "(f)"))
-        return (stem != "notes", not forced, suffix != ".chart", stem)
+        return (stem != "notes", not forced, suffix != ".mid", stem)
 
     charts = [name for name in names if name.lower().endswith((".chart", ".mid"))]
     return min(charts, key=preference, default=None)
@@ -104,8 +104,8 @@ def load_metadata(path: str | PathLike[str]) -> Metadata:
 def load(path: str | PathLike[str], *, tracks: Collection[TrackKey] | None = None) -> Song:
     """Load a song from a folder or a single chart file.
 
-    For a folder, the chart named ``notes`` is preferred, and ``.chart`` is
-    preferred over ``.mid``. A ``song.ini`` beside the chart is always read as
+    For a folder, the chart named ``notes`` is preferred, and ``.mid`` is
+    preferred over ``.chart``. A ``song.ini`` beside the chart is always read as
     well, and its values take priority.
 
     Args:

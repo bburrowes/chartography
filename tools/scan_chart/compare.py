@@ -16,6 +16,7 @@ from __future__ import annotations
 import argparse
 import json
 import random
+import re
 import subprocess
 import sys
 from collections import Counter, defaultdict
@@ -24,6 +25,7 @@ from pathlib import Path
 from typing import Any
 
 import chartography as cg
+from chartography.analysis.files import _SEVERITIES, validate_folder
 from chartography.analysis.hopo import resolve
 from chartography.analysis.validation import _EXTRA_CODES, validate
 from chartography.model import (
@@ -196,6 +198,22 @@ def compare(folder: Path, theirs: dict[str, Any]) -> tuple[list[tuple[str, str]]
                     f"{item[2]} {item[1]}: ours {our_issues[item]}, theirs {their_issues[item]}",
                 )
             )
+    folder_problems = validate_folder(folder)
+    ours_files: Counter[str] = Counter()
+    for problem in folder_problems:
+        if problem.code not in _SEVERITIES or "background" in problem.code:
+            continue
+        first, *rest = problem.code.split("-")
+        code = first + "".join(word.capitalize() for word in rest)
+        key = re.search(r'"(\w+)"', problem.message)
+        ours_files[f"{code} {key[1]}" if key and code.endswith("Value") else code] += 1
+    theirs_files = Counter(theirs["folderIssues"])
+    theirs_files.update(f"{kind} {key}" for kind, key in theirs["metadataIssues"])
+    counts.update(name.split()[0] for name in theirs_files)
+    for name in ours_files.keys() | theirs_files.keys():
+        if ours_files[name] != theirs_files[name]:
+            text = f"{name}: ours {ours_files[name]}, theirs {theirs_files[name]}"
+            found.append((f"file issue {name.split()[0]}", text))
     return found, counts
 
 

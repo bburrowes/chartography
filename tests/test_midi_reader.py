@@ -329,6 +329,11 @@ def test_fills_become_big_rock_endings_after_a_coda() -> None:
     assert spans(song.tracks[DRUMS], PhraseKind.BIG_ROCK_ENDING) == [(960, 1440)]
 
 
+def test_only_the_first_fill_marker_counts() -> None:
+    track = drums(note(0, 97), note(0, 120, 480), note(960, 121, 480))
+    assert spans(track, PhraseKind.DRUM_ACTIVATION) == [(0, 481)]
+
+
 # --- Vocals
 
 

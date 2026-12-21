@@ -17,7 +17,7 @@ import chartography
 from chartography import ChartParseError, Difficulty, Instrument, TempoMap, Track, TrackKey
 from chartography.analysis.rules import CLONE_HERO
 from chartography.analysis.starpower import average_multiplier
-from chartography.model import DrumKit, DrumNote
+from chartography.model import AnyTrack, DrumKit, DrumNote, PhraseKind
 
 CORPUS = os.environ.get("CHARTOGRAPHY_CORPUS", "")
 SAMPLE_SIZE = 200
@@ -63,17 +63,22 @@ def test_real_songs_load(suffix: str) -> None:
     assert not failures, f"{len(failures)} of {len(charts)} failed:\n" + "\n".join(failures[:20])
 
 
-def load_glitch_drums() -> tuple[Track[DrumNote], TempoMap]:
+def load_glitch(instrument: Instrument) -> tuple[AnyTrack, TempoMap]:
     folder = ("Portraits - Vaguely Western (FA) [Misc, Fig, Python]", "02. Glitch")
     chart = next((path for path in all_charts() if path.parts[-3:-1] == folder), None)
     if chart is None:
         pytest.skip("Portraits - Glitch is not in CHARTOGRAPHY_CORPUS")
     song = chartography.load(chart)
-    drums = song.tracks[TrackKey(Instrument.DRUMS, Difficulty.EXPERT)]
-    return cast(Track[DrumNote], drums), song.tempo_map
+    return song.tracks[TrackKey(instrument, Difficulty.EXPERT)], song.tempo_map
 
 
-# A real full combo: no star power, every dynamic hit and double kicks on.
+def load_glitch_drums() -> tuple[Track[DrumNote], TempoMap]:
+    drums, tempo_map = load_glitch(Instrument.DRUMS)
+    return cast(Track[DrumNote], drums), tempo_map
+
+
+# Real full combos without star power. On drums, every dynamic was hit and double
+# kicks were on.
 
 
 def test_drums_are_read_well_enough_to_match_a_real_score() -> None:
@@ -92,3 +97,12 @@ def test_scoring_matches_a_real_score() -> None:
     assert result.score_without_sp == 392_130
     assert result.base_score == 98_930
     assert result.average is not None and result.average > 4
+
+
+def test_guitar_scoring_matches_a_real_score() -> None:
+    guitar, tempo_map = load_glitch(Instrument.GUITAR)
+    solos = [phrase for phrase in guitar.phrases if phrase.kind is PhraseKind.SOLO]
+    solo_notes = sum(len(guitar.between(solo.tick, solo.end)) for solo in solos)
+    result = average_multiplier(guitar, tempo_map)
+    # This was a bot run, which does not get the bonus for playing cleanly.
+    assert result.score_without_sp - result.note_bonus + 100 * solo_notes == 184_177

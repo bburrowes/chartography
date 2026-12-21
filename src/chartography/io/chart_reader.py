@@ -2,14 +2,14 @@
 
 from __future__ import annotations
 
-import re
 from collections import defaultdict
 from collections.abc import Collection, Iterable, Iterator, Mapping
 from dataclasses import dataclass, replace
 from typing import Final
 
-from chartography.errors import ChartParseError, Diagnostic, Severity
+from chartography.errors import ChartParseError, Severity
 from chartography.io import _chart_codes as codes
+from chartography.io._common import Problems, add_global_text, hopo_threshold, without_brackets
 from chartography.io.text import decode_text
 from chartography.model import (
     Anchor,
@@ -29,7 +29,6 @@ from chartography.model import (
     Phrase,
     PhraseKind,
     RawEvent,
-    Section,
     Song,
     TempoChange,
     TempoMap,
@@ -39,39 +38,9 @@ from chartography.model import (
     TrackKey,
 )
 
-_SECTION_EVENT: Final = re.compile(r"(?:section[ _]|prc_)(.*)", re.DOTALL)
 _KNOWN_SECTIONS: Final = {"Song", "SyncTrack", "Events", *codes.TRACK_SECTIONS}
 
 _Lines = list[tuple[str, str]]
-
-
-class _Problems:
-    """Collects diagnostics, reporting each kind once per section."""
-
-    def __init__(self) -> None:
-        self._found: dict[tuple[str, str], tuple[Diagnostic, int]] = {}
-
-    def add(
-        self,
-        code: str,
-        message: str,
-        *,
-        source: str,
-        tick: int | None = None,
-        severity: Severity = Severity.WARNING,
-    ) -> None:
-        """Record a problem, or count it if it has been seen before."""
-        first, count = self._found.get(
-            (source, message), (Diagnostic(severity, code, message, tick, source), 0)
-        )
-        self._found[source, message] = (first, count + 1)
-
-    def diagnostics(self) -> list[Diagnostic]:
-        """List the problems, noting how often each one happened."""
-        return [
-            replace(item, message=f"{item.message} ({count} times)") if count > 1 else item
-            for item, count in self._found.values()
-        ]
 
 
 @dataclass(slots=True)
@@ -114,7 +83,7 @@ def read_chart(
         >>> [len(track.notes) for track in song.tracks.values()]
         [1]
     """
-    problems = _Problems()
+    problems = Problems()
     sections = _split_sections(decode_text(data), problems)
     if "Song" not in sections:
         raise ChartParseError("not a .chart file: there is no [Song] section")
@@ -157,7 +126,7 @@ def read_chart(
     return song
 
 
-def _split_sections(text: str, problems: _Problems) -> dict[str, _Lines]:
+def _split_sections(text: str, problems: Problems) -> dict[str, _Lines]:
     """Group the ``key = value`` lines by section."""
     sections: dict[str, _Lines] = {}
     current: _Lines | None = None
@@ -181,10 +150,6 @@ def _unquote(text: str) -> str:
     """Remove one pair of surrounding quotes. Quotes inside are kept."""
     text = text.strip()
     return text[1:-1] if len(text) >= 2 and text[0] == text[-1] == '"' else text
-
-
-def _without_brackets(text: str) -> str:
-    return text[1:-1] if len(text) >= 2 and text[0] == "[" and text[-1] == "]" else text
 
 
 def _resolution(header: Mapping[str, str]) -> int:
@@ -232,7 +197,7 @@ def _merge_metadata(header: Mapping[str, str], ini: Metadata | None) -> Metadata
     )
 
 
-def _events(source: str, lines: _Lines, problems: _Problems) -> Iterator[tuple[int, str, str]]:
+def _events(source: str, lines: _Lines, problems: Problems) -> Iterator[tuple[int, str, str]]:
     """Yield the tick, type code and remaining text of each event."""
     for key, value in lines:
         kind, _, rest = value.partition(" ")
@@ -255,7 +220,7 @@ def _integers(text: str) -> list[int] | None:
 
 
 def _read_sync_track(
-    resolution: int, lines: _Lines, extras: list[RawEvent], problems: _Problems
+    resolution: int, lines: _Lines, extras: list[RawEvent], problems: Problems
 ) -> TempoMap:
     tempos, signatures, anchors = [], [], []
     for tick, kind, rest in _events("SyncTrack", lines, problems):
@@ -281,18 +246,16 @@ def _read_sync_track(
     )
 
 
-def _read_global_events(lines: _Lines, song: Song, problems: _Problems) -> None:
+def _read_global_events(lines: _Lines, song: Song, problems: Problems) -> None:
     for tick, kind, rest in _events("Events", lines, problems):
         if kind != "E":
             song.extras.append(RawEvent(tick, "Events", kind, tuple(rest.split())))
             continue
-        text = _without_brackets(_unquote(rest))
-        if section := _SECTION_EVENT.fullmatch(text):
-            song.sections.append(Section(tick, section[1].strip()))
-        elif text.startswith("lyric "):
+        text = without_brackets(_unquote(rest))
+        if text.startswith("lyric "):
             song.lyric_events.append(Lyric(tick, text[len("lyric ") :]))
         else:
-            song.events.append(TextEvent(tick, text))
+            add_global_text(song, tick, text)
     song.sections.sort(key=lambda item: item.tick)
     song.lyric_events.sort(key=lambda item: item.tick)
     song.events.sort(key=lambda item: item.tick)
@@ -318,13 +281,13 @@ def _drum_kit(metadata: Metadata, sections: Mapping[str, _Lines]) -> DrumKit:
     return DrumKit.FIVE_LANE if five_lane else DrumKit.FOUR_LANE
 
 
-def _collect(name: str, lines: _Lines, problems: _Problems) -> _TrackEvents:
+def _collect(name: str, lines: _Lines, problems: Problems) -> _TrackEvents:
     """Sort the lines of an instrument section by kind."""
     notes: dict[int, dict[int, int]] = defaultdict(dict)
     found = _TrackEvents(notes, [], [], [])
     for tick, kind, rest in _events(name, lines, problems):
         if kind == "E":
-            found.texts.append(TextEvent(tick, _without_brackets(_unquote(rest))))
+            found.texts.append(TextEvent(tick, without_brackets(_unquote(rest))))
             continue
         numbers = _integers(rest) if kind in ("N", "S") else None
         if numbers is None or len(numbers) != 2 or numbers[1] < 0:
@@ -349,7 +312,7 @@ def _read_track(
     lines: _Lines,
     song: Song,
     kit: DrumKit | None,
-    problems: _Problems,
+    problems: Problems,
 ) -> AnyTrack:
     found = _collect(name, lines, problems)
     solos, texts = _solos(found, name, problems)
@@ -368,6 +331,7 @@ def _read_track(
             found.extras,
             drum_kit=kit,
         )
+    resolution = song.tempo_map.resolution
     lanes: Mapping[int, Fret | GHLFret] = codes.FRET_NOTES
     if key.instrument.family is InstrumentFamily.SIX_FRET:
         lanes = codes.GHL_NOTES
@@ -377,17 +341,8 @@ def _read_track(
         phrases,
         texts,
         found.extras,
-        hopo_threshold=_hopo_threshold(song),
+        hopo_threshold=hopo_threshold(song.metadata, resolution, default=65 * resolution // 192),
     )
-
-
-def _hopo_threshold(song: Song) -> int:
-    resolution = song.tempo_map.resolution
-    if song.metadata.hopo_frequency is not None:
-        return song.metadata.hopo_frequency
-    if song.metadata.eighth_note_hopo:
-        return resolution // 2
-    return 65 * resolution // 192
 
 
 def _keep_unused(
@@ -396,7 +351,7 @@ def _keep_unused(
     unused: Iterable[tuple[int, int]],
     modifiers: Collection[int],
     name: str,
-    problems: _Problems,
+    problems: Problems,
 ) -> None:
     """Keep note events that had no effect, and say why."""
     for code, length in unused:
@@ -409,7 +364,7 @@ def _keep_unused(
 
 
 def _fret_notes(
-    found: _TrackEvents, lanes: Mapping[int, Fret | GHLFret], name: str, problems: _Problems
+    found: _TrackEvents, lanes: Mapping[int, Fret | GHLFret], name: str, problems: Problems
 ) -> list[FretNote]:
     notes = []
     for tick, here in found.notes.items():
@@ -430,9 +385,7 @@ def _fret_notes(
     return notes
 
 
-def _drum_notes(
-    found: _TrackEvents, kit: DrumKit, name: str, problems: _Problems
-) -> list[DrumNote]:
+def _drum_notes(found: _TrackEvents, kit: DrumKit, name: str, problems: Problems) -> list[DrumNote]:
     lanes = codes.FIVE_LANE_NOTES if kit is DrumKit.FIVE_LANE else codes.FOUR_LANE_NOTES
     notes = []
     for tick, here in found.notes.items():
@@ -462,7 +415,7 @@ def _drum_notes(
 
 
 def _fold_fifth_lane(
-    here: dict[int, int], tick: int, name: str, problems: _Problems
+    here: dict[int, int], tick: int, name: str, problems: Problems
 ) -> dict[int, int]:
     """Move a 5-lane green note to a free lane of a 4-lane kit: green, or else blue."""
     lane = next((lane for lane in (4, 3) if lane not in here), None)
@@ -473,7 +426,7 @@ def _fold_fifth_lane(
 
 
 def _phrases(
-    found: _TrackEvents, kinds: Mapping[int, PhraseKind], name: str, problems: _Problems
+    found: _TrackEvents, kinds: Mapping[int, PhraseKind], name: str, problems: Problems
 ) -> list[Phrase]:
     phrases = []
     for tick, code, length in found.phrases:
@@ -490,7 +443,7 @@ def _phrases(
 
 
 def _solos(
-    found: _TrackEvents, name: str, problems: _Problems
+    found: _TrackEvents, name: str, problems: Problems
 ) -> tuple[list[Phrase], list[TextEvent]]:
     """Turn solo text events into phrases, and return the other text events."""
     solos: list[Phrase] = []

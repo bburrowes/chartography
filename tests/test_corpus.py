@@ -53,10 +53,7 @@ def try_load(path: Path) -> str | None:
     return None
 
 
-MIDI_IS_MISSING = pytest.mark.xfail(strict=True, reason="the MIDI reader is not written yet")
-
-
-@pytest.mark.parametrize("suffix", [".chart", pytest.param(".mid", marks=MIDI_IS_MISSING)])
+@pytest.mark.parametrize("suffix", [".chart", ".mid"])
 def test_real_songs_load(suffix: str) -> None:
     charts = find_charts(suffix)
     if not charts:

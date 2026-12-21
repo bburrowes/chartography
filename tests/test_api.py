@@ -19,7 +19,6 @@ from chartography import (
 )
 from chartography.analysis import hopo, scoring, starpower, stats, validation
 from chartography.errors import MissingDependencyError
-from chartography.io.midi_reader import read_midi
 from chartography.model import DrumNote, Metadata
 from chartography.viz import render
 
@@ -31,7 +30,6 @@ PATH = starpower.StarPowerPath()
 
 # Remove a line when its function is implemented, and test the behaviour instead.
 STUBS: dict[str, Callable[[], object]] = {
-    "read_midi": lambda: read_midi(b""),
     "scan": lambda: library.scan("songs"),
     "resolve": lambda: hopo.resolve(TRACK, TEMPO),
     "summarize": lambda: stats.summarize(TRACK, TEMPO),

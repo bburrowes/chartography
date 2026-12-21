@@ -19,6 +19,7 @@ from chartography.model import (
 )
 
 EVENTS_TRACK: Final = "EVENTS"
+CODA_EVENT: Final = "coda"
 
 INSTRUMENT_TRACKS: Final = MappingProxyType(
     {
@@ -127,6 +128,8 @@ FRET_LANE_PITCHES: Final = MappingProxyType({126: PhraseKind.TREMOLO, 127: Phras
 DRUM_LANE_PITCHES: Final = MappingProxyType(
     {126: PhraseKind.ROLL_SINGLE, 127: PhraseKind.ROLL_DOUBLE}
 )
+# Lane markers only apply to Hard if their velocity is in this range.
+HARD_LANE_VELOCITIES: Final = range(41, 51)
 # A big rock ending after a "coda" event. On drums, otherwise an activation.
 FILL_PITCHES: Final = range(120, 125)
 
@@ -141,6 +144,7 @@ VOCAL_PITCHES: Final = range(36, 85)
 VOCAL_PERCUSSION_PITCH: Final = 96
 VOCAL_HIDDEN_PERCUSSION_PITCH: Final = 97
 VOCAL_PHRASE_PITCHES: Final = (105, 106)
+UNPITCHED_MARKS: Final = ("#", "^", "*")  # At the end of a lyric.
 # Display hints. They do not affect which notes are sung.
 VOCAL_RANGE_SHIFT_PITCH: Final = 0
 VOCAL_LYRIC_SHIFT_PITCH: Final = 1

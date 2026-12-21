@@ -37,7 +37,7 @@ def load(path: str | PathLike[str], *, tracks: Collection[TrackKey] | None = Non
 
     For a folder, the chart named ``notes`` is preferred, and ``.chart`` is
     preferred over ``.mid``. A ``song.ini`` beside the chart is always read as
-    well, and its values take priority. Reading ``.mid`` is not written yet.
+    well, and its values take priority.
 
     Args:
         path: Song folder, ``.chart`` file or ``.mid`` file.

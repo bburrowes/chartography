@@ -16,6 +16,8 @@ from typing import Final, cast
 
 from chartography.analysis._drum_path import DrumPathFinder
 from chartography.analysis._drum_score import PADS_LEFT_TO_RIGHT, score_drums
+from chartography.analysis._fret_path import FretPathFinder
+from chartography.analysis._fret_score import FretScore
 from chartography.analysis.rules import CLONE_HERO, ScoringRules
 from chartography.analysis.scoring import base_score
 from chartography.model import (
@@ -23,7 +25,9 @@ from chartography.model import (
     Difficulty,
     DrumNote,
     DrumPad,
+    FretNote,
     Instrument,
+    Phrase,
     PhraseKind,
     Song,
     TempoMap,
@@ -158,6 +162,8 @@ class StarPowerPath:
         activations: Activations in order.
         score: Total score for the path, without solo bonuses.
         unused_phrases: Phrases collected after the last activation.
+        note_bonus: Part of the score that does not count towards the average
+            multiplier.
 
     Example:
         >>> first = Activation(7680, 10752, phrases=2)
@@ -169,6 +175,7 @@ class StarPowerPath:
     activations: tuple[Activation, ...] = ()
     score: int = 0
     unused_phrases: int = 0
+    note_bonus: int = 0
 
     @property
     def notation(self) -> str:
@@ -209,10 +216,13 @@ class StarPowerPath:
 class MultiplierResult:
     """Average multipliers for a track, with the scores behind them.
 
+    Clone Hero cuts averages to three decimals, so it shows 3.9637 as 3.963.
+
     Attributes:
         base_score: Every note and sustain at 1x.
         score_without_sp: Full combo score without using star power.
         optimal_score: Full combo score on the best star power path.
+        note_bonus: Part of both scores that does not count towards averages.
 
     Example:
         >>> result = MultiplierResult(50_000, 195_000, 260_000)
@@ -223,6 +233,7 @@ class MultiplierResult:
     base_score: int
     score_without_sp: int
     optimal_score: int
+    note_bonus: int = 0
 
     @property
     def average(self) -> float | None:
@@ -235,7 +246,9 @@ class MultiplierResult:
             >>> MultiplierResult(1_000, 3_500, 4_400).average
             4.4
         """
-        return self.optimal_score / self.base_score if self.base_score else None
+        if not self.base_score:
+            return None
+        return (self.optimal_score - self.note_bonus) / self.base_score
 
     @property
     def average_without_sp(self) -> float | None:
@@ -248,7 +261,9 @@ class MultiplierResult:
             >>> MultiplierResult(0, 0, 0).average_without_sp is None
             True
         """
-        return self.score_without_sp / self.base_score if self.base_score else None
+        if not self.base_score:
+            return None
+        return (self.score_without_sp - self.note_bonus) / self.base_score
 
 
 def drum_fills(track: Track[DrumNote], tempo_map: TempoMap) -> list[DrumFill]:
@@ -311,8 +326,7 @@ def optimize(
     """Find the star power path with the highest score.
 
     Assumes every note is hit, apart from drum activation notes that are left
-    out to skip a fill. On drums, star power is only activated at fills. Only
-    drums are supported so far.
+    out to skip a fill. On drums, star power is only activated at fills.
 
     Args:
         track: Track to optimise.
@@ -328,17 +342,26 @@ def optimize(
         >>> path.notation  # doctest: +SKIP
         '0-1-0'
     """
-    if track.key.instrument is not Instrument.DRUMS:
-        raise NotImplementedError("paths for fretted instruments are not written yet")
-    drums = cast(Track[DrumNote], track)
-    chords = score_drums(drums, rules, dynamics=settings.dynamics, double_kick=settings.double_kick)
+    if track.key.instrument is Instrument.DRUMS:
+        return _optimize_drums(cast(Track[DrumNote], track), tempo_map, rules, settings)
+    return _optimize_frets(cast(Track[FretNote], track), tempo_map, rules, settings)
+
+
+def _star_power(track: AnyTrack) -> list[Phrase]:
+    return [phrase for phrase in track.phrases if phrase.kind is PhraseKind.STAR_POWER]
+
+
+def _optimize_drums(
+    track: Track[DrumNote], tempo_map: TempoMap, rules: ScoringRules, settings: PathSettings
+) -> StarPowerPath:
+    chords = score_drums(track, rules, dynamics=settings.dynamics, double_kick=settings.double_kick)
     played = {chord.tick for chord in chords}
     finder = DrumPathFinder(
         chords,
-        [phrase for phrase in track.phrases if phrase.kind is PhraseKind.STAR_POWER],
+        _star_power(track),
         [
             (fill.start_tick, fill.activation_tick)
-            for fill in drum_fills(drums, tempo_map)
+            for fill in drum_fills(track, tempo_map)
             if fill.activation_tick in played
         ],
         tempo_map,
@@ -364,6 +387,38 @@ def optimize(
     )
 
 
+def _optimize_frets(
+    track: Track[FretNote], tempo_map: TempoMap, rules: ScoringRules, settings: PathSettings
+) -> StarPowerPath:
+    score = FretScore(track, tempo_map.resolution, rules)
+    finder = FretPathFinder(
+        track.notes,
+        score,
+        _star_power(track),
+        tempo_map,
+        rules,
+        squeeze=settings.squeeze,
+        early_whammy=settings.early_whammy,
+        whammy=settings.whammy,
+    )
+    steps, unused = finder.best()
+    return StarPowerPath(
+        activations=tuple(
+            Activation(
+                start_tick=round(step.start),
+                end_tick=round(step.end),
+                phrases=step.phrases,
+                overlapped=step.overlapped,
+                gain=step.gain,
+            )
+            for step in steps
+        ),
+        score=score.total + sum(step.gain for step in steps),
+        unused_phrases=unused,
+        note_bonus=score.bonus,
+    )
+
+
 def average_multiplier(
     track: AnyTrack,
     tempo_map: TempoMap,
@@ -372,8 +427,6 @@ def average_multiplier(
     settings: PathSettings = PERFECT,
 ) -> MultiplierResult:
     """Calculate the average multiplier of one track.
-
-    Only drums are supported so far.
 
     Args:
         track: Track to score.
@@ -394,6 +447,7 @@ def average_multiplier(
         base_score=base_score(track, tempo_map, rules=rules, double_kick=settings.double_kick),
         score_without_sp=path.score - sum(item.gain for item in path.activations),
         optimal_score=path.score,
+        note_bonus=path.note_bonus,
     )
 
 
@@ -406,8 +460,7 @@ def average_multipliers(
 ) -> dict[Instrument, MultiplierResult]:
     """Calculate the average multiplier of every instrument in a song.
 
-    Vocals are left out because they are not scored this way. Not usable yet for
-    songs with fretted instruments, which cannot be scored.
+    Vocals are left out because they are not scored this way.
 
     Args:
         song: Song to score.

@@ -77,7 +77,7 @@ class _PiecewiseLinear:
             gap = self._ticks[index] - self._ticks[index - 1]
             self._totals.append(self._totals[-1] + gap * self._rates[index - 1])
 
-    def at(self, tick: int) -> float:
+    def at(self, tick: float) -> float:
         """Total at a tick."""
         index = max(bisect_right(self._ticks, tick) - 1, 0)
         return self._totals[index] + (tick - self._ticks[index]) * self._rates[index]
@@ -143,7 +143,7 @@ class TempoMap:
         )
         return _PiecewiseLinear(rates, default_rate=1 / (4 * self.resolution))
 
-    def tick_to_seconds(self, tick: int) -> float:
+    def tick_to_seconds(self, tick: float) -> float:
         """Convert a tick to seconds from tick 0.
 
         The audio offset in ``Metadata`` is not applied.
@@ -175,7 +175,7 @@ class TempoMap:
         """
         return round(self._seconds.inverse(seconds))
 
-    def tick_to_measure(self, tick: int) -> float:
+    def tick_to_measure(self, tick: float) -> float:
         """Convert a tick to a position in measures, counted from 0.
 
         Star power drains by measures, so this respects time signatures. A

@@ -17,7 +17,7 @@ from chartography import (
     library,
     viz,
 )
-from chartography.analysis import hopo, scoring, starpower, stats, validation
+from chartography.analysis import hopo, starpower, stats, validation
 from chartography.errors import MissingDependencyError
 from chartography.model import Fret, FretNote, Metadata
 from chartography.viz import render
@@ -35,11 +35,6 @@ STUBS: dict[str, Callable[[], object]] = {
     "resolve": lambda: hopo.resolve(TRACK, TEMPO),
     "summarize": lambda: stats.summarize(TRACK, TEMPO),
     "nps_curve": lambda: stats.nps_curve(TRACK, TEMPO),
-    "base_score": lambda: scoring.base_score(TRACK, TEMPO),
-    "star_cutoffs": lambda: scoring.star_cutoffs(TRACK, TEMPO),
-    "optimize": lambda: starpower.optimize(TRACK, TEMPO),
-    "average_multiplier": lambda: starpower.average_multiplier(TRACK, TEMPO),
-    "average_multipliers": lambda: starpower.average_multipliers(SONG),
     "validate": lambda: validation.validate(SONG),
     "locate": lambda: viz.HighwayLayout((), ()).locate(0),
     "build_layout": lambda: viz.build_layout(TRACK, TEMPO),

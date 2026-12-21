@@ -18,8 +18,13 @@ class ScoringRules:
 
     Attributes:
         note_points: Points for each fretted note in a chord at 1x.
+        note_bonus: Points for each fretted note that nothing multiplies. A
+            chord with uneven sustains earns it for every lane. It does not
+            count towards the average multiplier.
         sustain_points_per_beat: Points for each beat held at 1x. A chord held
             for one beat earns this once, not once per note.
+        whole_sustain_steps: Whether the gap between sustain points is rounded
+            down to whole ticks, which makes sustains worth slightly more.
         drum_points: Points for each drum hit outside pro drums.
         pro_tom_points: Points for each tom or kick on pro drums.
         pro_cymbal_points: Points for each cymbal on pro drums.
@@ -53,7 +58,9 @@ class ScoringRules:
     """
 
     note_points: int = 50
+    note_bonus: int = 2
     sustain_points_per_beat: int = 25
+    whole_sustain_steps: bool = True
     drum_points: int = 50
     pro_tom_points: int = 50
     pro_cymbal_points: int = 65
@@ -131,9 +138,14 @@ exactly: 392,130 for a full combo of "Portraits - Glitch" on Expert pro drums
 with double kicks and every dynamic hit, without using star power. The game
 showed an average multiplier of 3.963x for it. That matches a base score of
 98,930, with 3.9637 cut to three decimals instead of rounded.
+
+The rules for fretted instruments follow CHOpt and are not yet checked against
+a real score.
 """
 
 YARG: Final = ScoringRules(
+    note_bonus=0,
+    whole_sustain_steps=False,
     pro_tom_points=60,
     pro_cymbal_points=60,
     dynamics_factor=1,

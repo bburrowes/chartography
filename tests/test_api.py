@@ -17,7 +17,7 @@ from chartography import (
     library,
     viz,
 )
-from chartography.analysis import hopo, starpower, stats, validation
+from chartography.analysis import validation
 from chartography.errors import MissingDependencyError
 from chartography.model import Fret, FretNote, Metadata
 from chartography.viz import render
@@ -27,20 +27,11 @@ TRACK: Track[FretNote] = Track(
     TrackKey(Instrument.GUITAR, Difficulty.EXPERT), [FretNote(0, ((Fret.GREEN, 0),))]
 )
 SONG = Song(Metadata(), TEMPO, tracks={TRACK.key: TRACK})
-PATH = starpower.StarPowerPath()
 
 # Remove a line when its function is implemented, and test the behaviour instead.
 STUBS: dict[str, Callable[[], object]] = {
     "scan": lambda: library.scan("songs"),
-    "resolve": lambda: hopo.resolve(TRACK, TEMPO),
-    "summarize": lambda: stats.summarize(TRACK, TEMPO),
-    "nps_curve": lambda: stats.nps_curve(TRACK, TEMPO),
     "validate": lambda: validation.validate(SONG),
-    "locate": lambda: viz.HighwayLayout((), ()).locate(0),
-    "build_layout": lambda: viz.build_layout(TRACK, TEMPO),
-    "render_highway": lambda: viz.render_highway(TRACK, TEMPO),
-    "render_path": lambda: viz.render_path(TRACK, TEMPO, PATH),
-    "render_density": lambda: viz.render_density(TRACK, TEMPO),
 }
 
 

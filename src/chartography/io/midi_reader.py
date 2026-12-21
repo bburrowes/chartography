@@ -367,7 +367,14 @@ def _read_frets(
             notes.append(FretNote(tick, tuple(chord.items()), flags))
         phrases = shared + _lane_phrases(part, codes.FRET_LANE_PITCHES, key.difficulty)
         phrases.sort(key=lambda item: item.tick)
-        yield Track(key, notes, phrases, list(part.texts), hopo_threshold=threshold)
+        yield Track(
+            key,
+            notes,
+            phrases,
+            list(part.texts),
+            hopo_threshold=threshold,
+            hopo_from_chord=False,
+        )
 
 
 # --- Drums

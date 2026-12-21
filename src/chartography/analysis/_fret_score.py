@@ -70,7 +70,7 @@ class FretScore:
         if track.key.instrument in (Instrument.BASS, Instrument.GHL_BASS):
             limit = rules.bass_max_multiplier
         points = []
-        self.bonus = 0
+        self.bonuses: list[int] = []
         self.unmultiplied = 0
         held = 0
         self._sustains_at: list[tuple[Sustain, ...]] = []
@@ -82,7 +82,7 @@ class FretScore:
             uneven = len(set(lanes)) > 1
             scored = lanes if uneven else lanes[:1]
             held += sum(scored)
-            self.bonus += rules.note_bonus * (len(lanes) if uneven else 1)
+            self.bonuses.append(rules.note_bonus * (len(lanes) if uneven else 1))
             start = self.ticks[count - 1]
             self._sustains_at.append(tuple(self._sustain(start, x) for x in scored if x > 0))
         beats = rules.sustain_points_per_beat
@@ -103,6 +103,7 @@ class FretScore:
             current = tuple(s for s in current if s.end > tick) + new
             self._held.append(current)
             self._finished.append(finished)
+        self.bonus = sum(self.bonuses)
         self.total = self.before_position(float("inf")) + self.bonus
 
     def _sustain(self, start: int, length: int) -> Sustain:

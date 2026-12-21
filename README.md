@@ -4,9 +4,9 @@ Load, analyse and draw rhythm game charts for Clone Hero and YARG.
 
 > **Status: early.** Loading `.chart` and `.mid` files with their `song.ini`
 > works, and so does converting between ticks, seconds and measures. Scores, star
-> cutoffs, star power paths and average multipliers work for drums and fretted
-> instruments. Library scanning, other analysis and drawing are declared and
-> documented, but raise `NotImplementedError`.
+> cutoffs, star power paths, average multipliers, note statistics and drawing work
+> for drums and fretted instruments. Library scanning and validation are declared
+> and documented, but raise `NotImplementedError`.
 
 ## Setup
 
@@ -33,7 +33,7 @@ for instrument, result in starpower.average_multipliers(song).items():
 yarg = starpower.average_multipliers(song, rules=cg.YARG)
 
 path = starpower.optimize(track, song.tempo_map)
-for number, page in enumerate(render_path(track, song.tempo_map, path), start=1):
+for number, page in enumerate(render_path(track, song.tempo_map, path, song=song), start=1):
     page.save(f"path-{number}.png")
 ```
 

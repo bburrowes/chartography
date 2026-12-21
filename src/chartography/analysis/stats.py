@@ -2,9 +2,22 @@
 
 from __future__ import annotations
 
+from bisect import bisect_left
+from collections import Counter
 from dataclasses import dataclass
+from typing import cast
 
-from chartography.model import AnyTrack, TempoMap
+from chartography.analysis.hopo import resolve
+from chartography.model import (
+    AnyTrack,
+    DrumNote,
+    FretNote,
+    Instrument,
+    NoteKind,
+    PhraseKind,
+    TempoMap,
+    Track,
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -58,7 +71,38 @@ def summarize(track: AnyTrack, tempo_map: TempoMap) -> TrackStats:
         >>> summarize(track, song.tempo_map).peak_nps  # doctest: +SKIP
         14.0
     """
-    raise NotImplementedError
+    if not track.notes:
+        return TrackStats()
+    kinds: Counter[NoteKind] = Counter()
+    if track.key.instrument is not Instrument.DRUMS:
+        kinds.update(resolve(cast(Track[FretNote], track), tempo_map))
+    sizes = []
+    held = 0
+    for note in track.notes:
+        lengths = (
+            [length for _, length, _ in note.pads]
+            if isinstance(note, DrumNote)
+            else [length for _, length in note.lanes]
+        )
+        sizes.append(len(lengths))
+        held += any(lengths)
+    times = [tempo_map.tick_to_seconds(note.tick) for note in track.notes]
+    duration = times[-1] - times[0]
+    most = max(bisect_left(times, time + 1.0) - index for index, time in enumerate(times))
+    phrases = Counter(phrase.kind for phrase in track.phrases)
+    return TrackStats(
+        notes=len(times),
+        chords=sum(size > 1 for size in sizes),
+        strums=kinds[NoteKind.STRUM],
+        hopos=kinds[NoteKind.HOPO],
+        taps=kinds[NoteKind.TAP],
+        sustains=held,
+        duration_seconds=duration,
+        average_nps=len(times) / duration if duration else 0.0,
+        peak_nps=float(most),
+        star_power_phrases=phrases[PhraseKind.STAR_POWER],
+        solos=phrases[PhraseKind.SOLO],
+    )
 
 
 def nps_curve(
@@ -72,7 +116,8 @@ def nps_curve(
         window: Seconds to average over.
 
     Returns:
-        Pairs of time in seconds and notes per second, in time order.
+        Pairs of time in seconds and notes per second, in time order. There are
+        four for each window, and each counts the notes around its own time.
 
     Raises:
         ValueError: If ``window`` is not positive.
@@ -81,4 +126,16 @@ def nps_curve(
         >>> curve = nps_curve(track, song.tempo_map, window=2.0)  # doctest: +SKIP
         >>> hardest_time, nps = max(curve, key=lambda point: point[1])  # doctest: +SKIP
     """
-    raise NotImplementedError
+    if window <= 0:
+        raise ValueError(f"window must be positive, got {window}")
+    if not track.notes:
+        return []
+    times = [tempo_map.tick_to_seconds(note.tick) for note in track.notes]
+    step = window / 4
+    curve = []
+    for index in range(int((times[-1] + window / 2) / step) + 2):
+        time = index * step
+        first = bisect_left(times, time - window / 2)
+        last = bisect_left(times, time + window / 2)
+        curve.append((time, (last - first) / window))
+    return curve

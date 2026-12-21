@@ -51,6 +51,8 @@ class Track(Generic[N]):
         hopo_threshold: Largest gap in ticks that makes a natural HOPO. Set by
             the reader, because the default depends on the file format. ``None``
             for drums.
+        hopo_from_chord: Whether a note can be a natural HOPO right after a
+            chord that contains it. True for ``.chart`` files but not MIDI.
         drum_kit: Kind of kit. ``None`` for fretted instruments.
 
     Example:
@@ -67,6 +69,7 @@ class Track(Generic[N]):
     events: list[TextEvent] = field(default_factory=list)
     extras: list[RawEvent] = field(default_factory=list)
     hopo_threshold: int | None = None
+    hopo_from_chord: bool = True
     drum_kit: DrumKit | None = None
 
     def between(self, start: int, end: int) -> Sequence[N]:

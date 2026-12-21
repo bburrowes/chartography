@@ -53,6 +53,8 @@ class Track(Generic[N]):
             for drums.
         hopo_from_chord: Whether a note can be a natural HOPO right after a
             chord that contains it. True for ``.chart`` files but not MIDI.
+        base_score_sustain: Shortest sustain in ticks that counts towards the
+            base score. Shorter ones still earn points. Set for MIDI charts.
         drum_kit: Kind of kit. ``None`` for fretted instruments.
 
     Example:
@@ -70,6 +72,7 @@ class Track(Generic[N]):
     extras: list[RawEvent] = field(default_factory=list)
     hopo_threshold: int | None = None
     hopo_from_chord: bool = True
+    base_score_sustain: int = 0
     drum_kit: DrumKit | None = None
 
     def between(self, start: int, end: int) -> Sequence[N]:

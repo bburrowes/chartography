@@ -30,6 +30,7 @@ from chartography.analysis.hopo import resolve
 from chartography.analysis.validation import _EXTRA_CODES, validate
 from chartography.model import (
     DrumFlag,
+    DrumKit,
     DrumNote,
     DrumPad,
     Fret,
@@ -60,8 +61,10 @@ DRUM_FLAGS = {
     DrumFlag.FLAM: 256,
     DrumFlag.GHOST: 512,
     DrumFlag.ACCENT: 1024,
+    DrumFlag.DISCO_FLIP: 128,
 }
-DISCO = 64 | 128  # Disco flip is not modelled.
+DISCO = 128
+DISCO_NO_FLIP = 64  # Only changes which audio is muted.
 
 
 def modifiers(metadata: cg.model.Metadata) -> dict[str, Any]:
@@ -143,7 +146,10 @@ def compare(folder: Path, theirs: dict[str, Any]) -> tuple[list[tuple[str, str]]
         drums = key.instrument is cg.Instrument.DRUMS
         mine = drum_notes(track) if drums else fret_notes(track, song.tempo_map)
         for group in other["notes"]:
-            group[1] = sorted([kind, length, flags & ~DISCO] for kind, length, flags in group[1])
+            hidden = DISCO_NO_FLIP
+            if track.drum_kit is not DrumKit.FOUR_LANE_PRO:
+                hidden |= DISCO  # It only matters on pro drums.
+            group[1] = sorted([kind, length, flags & ~hidden] for kind, length, flags in group[1])
         for a, b in zip(mine, other["notes"], strict=False):
             if a != b:
                 what = "note position"

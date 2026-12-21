@@ -48,8 +48,8 @@ class ScoringRules:
         whammy_gain_per_beat: Part of the bar filled by a beat of whammy.
         activation_minimum: Part of the bar needed to activate.
         full_bar_measures: Measures a full bar lasts.
-        fill_delay_seconds: Shortest time between gaining enough star power to
-            activate and the start of a drum fill, for that fill to appear.
+        fill_delay_measures: Fewest measures between gaining enough star power
+            to activate and the start of a drum fill, for that fill to appear.
         hit_window_seconds: How early or late a note can be hit.
         dynamic_drum_window: Whether drums use a window that depends on how
             close together the notes are, instead of ``hit_window_seconds``.
@@ -82,7 +82,7 @@ class ScoringRules:
     whammy_gain_per_beat: float = 1 / 30
     activation_minimum: float = 1 / 2
     full_bar_measures: float = 8.0
-    fill_delay_seconds: float = 2.0
+    fill_delay_measures: float = 1.0
     hit_window_seconds: float = 0.07
     dynamic_drum_window: bool = True
     star_cutoffs: Mapping[int, float] = field(
@@ -146,13 +146,16 @@ with double kicks and every dynamic hit, without using star power. The game
 showed an average multiplier of 3.963x for it. That matches a base score of
 98,930, with 3.9637 cut to three decimals instead of rounded.
 
-The rules for notes, sustains and combo on fretted instruments reproduce another
-one: 184,177 for a full combo of the same song on Expert guitar without star
-power. That is 162,777, and 100 for each of the 214 notes in its solo. It was a
-bot run, and did not get the 2 points for each note that `note_bonus` adds.
-Those follow CHOpt, and are not yet checked against a score by a person.
+The rules have also been checked against the parts of hundreds of full combos on
+Clone Hero's leaderboards, on 33 guitar and bass charts and 16 drum charts. Notes,
+sustains, combo, base scores and the clean play bonus (``note_bonus``) agree.
+Nobody has gained more star power than the best path allows, and on several
+charts the best players gain exactly as much.
 
-How much star power adds has not been checked against a real score.
+``fill_delay_measures`` comes from those scores too. CHOpt uses 2 seconds, which
+is the same at 120 BPM in 4/4. But players have used fills 1.56 seconds after a
+phrase at a fast tempo (1.13 measures), and none have used some that were 1.69
+seconds after one at a slow tempo (0.56 measures).
 """
 
 YARG: Final = ScoringRules(
@@ -167,7 +170,7 @@ YARG: Final = ScoringRules(
     dynamics_in_base_score=False,
     bass_max_multiplier=6,
     dynamic_drum_window=False,
-    fill_delay_seconds=0.0,  # Its engine only checks the bar at the activation note.
+    fill_delay_measures=0.0,  # Its engine only checks the bar at the activation note.
     star_cutoffs=MappingProxyType({}),
 )
 """YARG rules, from its source code. Not checked against in-game scores.

@@ -68,7 +68,8 @@ class DrumPathFinder:
         self._fills = fills
         self._ticks = [chord.tick for chord in chords]
         self._seconds = [tempo_map.tick_to_seconds(tick) for tick in self._ticks]
-        self._fill_seconds = [tempo_map.tick_to_seconds(start) for start, _ in fills]
+        self._fill_measures = [tempo_map.tick_to_measure(start) for start, _ in fills]
+        self._measures = [tempo_map.tick_to_measure(tick) for tick in self._ticks]
         self._totals = [0, *accumulate(chord.points for chord in chords)]
 
         windows = [squeeze * window for window in self._hit_windows()]
@@ -85,7 +86,6 @@ class DrumPathFinder:
             measure(at + by) if by else tempo_map.tick_to_measure(tick)
             for tick, at, by in zip(self._ticks, self._seconds, windows, strict=True)
         ]
-        self._windows = windows
         self._phrase_chords = self._last_chords(phrases)
         self._outcomes = cache(self._find_outcomes)
 
@@ -140,18 +140,18 @@ class DrumPathFinder:
         if first + needed > self.phrase_count:
             return []
         ready = self._phrase_chords[first + needed - 1]
-        on_time = self._seconds[ready] + rules.fill_delay_seconds - _EPSILON
-        early = on_time - self._windows[ready]
+        on_time = self._measures[ready] + rules.fill_delay_measures - _EPSILON
+        early = self._early[ready] + rules.fill_delay_measures - _EPSILON
 
         steps = []
         skipped = 0
         for index, (_, activation_tick) in enumerate(self._fills):
             chord = bisect_left(self._ticks, activation_tick)
-            if chord <= ready or self._fill_seconds[index] < early:
+            if chord <= ready or self._fill_measures[index] < early:
                 continue
             collected = bisect_left(self._phrase_chords, chord) - first
             bar = min(1.0, collected * rules.phrase_gain)
-            needs_early_hit = self._fill_seconds[index] < on_time
+            needs_early_hit = self._fill_measures[index] < on_time
             for outcome in self._outcomes(chord, bar):
                 step = Step(
                     start_tick=activation_tick,

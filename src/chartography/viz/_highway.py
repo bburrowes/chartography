@@ -297,7 +297,7 @@ class HighwayPainter:
         x = self._x(row, note.tick) * _SCALE
         radius = self._theme.lane_height * _SCALE * 0.46
         if isinstance(note, DrumNote):
-            for pad, _, flags in note.pads:
+            for pad, _, flags in note.played:
                 if pad is not DrumPad.KICK:
                     y = self._y(self._lane(pad))
                     self._drum(draw, x, y, radius, self._colours[pad], flags)

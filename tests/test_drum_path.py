@@ -18,7 +18,7 @@ from chartography.analysis.starpower import (
     drum_fills,
     optimize,
 )
-from chartography.model import DrumFlag, DrumKit, DrumNote, DrumPad, Phrase, PhraseKind
+from chartography.model import DrumFlag, DrumKit, DrumNote, DrumPad, Phrase, PhraseKind, TempoChange
 
 MEASURE = 768
 TEMPO = TempoMap(192)
@@ -112,9 +112,17 @@ def test_one_phrase_is_not_enough() -> None:
     assert starts(chart(20, [1], [6, 10])) == []
 
 
-def test_fill_needs_two_seconds_after_the_second_phrase() -> None:
-    # The second phrase ends on its last note, at 2.25 measures or 4.5 seconds.
-    # A fill that ends at measure 4 starts at 7 seconds, and one that ends at 3 at 5.
+def test_fill_delay_follows_the_tempo() -> None:
+    # A fill starts 1.25 measures after the second phrase, at any tempo.
+    track = chart(20, [1, 2], [4])
+    for bpm in (60, 120, 240):
+        path = optimize(track, TempoMap(192, (TempoChange(0, bpm),)), settings=NO_SQUEEZE)
+        assert [item.start_tick for item in path.activations] == [4 * MEASURE]
+
+
+def test_fill_needs_a_measure_after_the_second_phrase() -> None:
+    # The second phrase ends on its last note, at 2.25 measures. A fill that ends
+    # at measure 4 starts at 3.5, and one that ends at 3 at 2.5.
     assert starts(chart(20, [1, 2], [3])) == []
     assert starts(chart(20, [1, 2], [4])) == [4]
     yarg = optimize(chart(20, [1, 2], [3]), TEMPO, rules=YARG, settings=NO_SQUEEZE)

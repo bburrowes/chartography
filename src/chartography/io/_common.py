@@ -8,12 +8,17 @@ against Clone Hero.
 from __future__ import annotations
 
 import re
+from bisect import bisect_right
 from collections.abc import Iterable
 from dataclasses import replace
 from typing import Final
 
 from chartography.errors import Diagnostic, Severity
 from chartography.model import (
+    Difficulty,
+    DrumFlag,
+    DrumNote,
+    DrumPad,
     FretNote,
     Metadata,
     Phrase,
@@ -25,6 +30,7 @@ from chartography.model import (
 from chartography.model.notes import held_lengths
 
 _SECTION_EVENT: Final = re.compile(r"(?:section[ _]|prc_)(.*)", re.DOTALL)
+_MIX_EVENT: Final = re.compile(r"\s*mix[ _]([0-3])[ _]drums[0-5](d|dnoflip|)\s*")
 
 
 class Problems:
@@ -67,6 +73,38 @@ def add_global_text(song: Song, tick: int, text: str) -> None:
         song.sections.append(Section(tick, section[1].strip()))
     else:
         song.events.append(TextEvent(tick, text))
+
+
+def add_disco_flip(
+    notes: list[DrumNote], events: Iterable[TextEvent], difficulty: Difficulty | None
+) -> list[DrumNote]:
+    """Mark red and yellow pro drum notes in the sections that flip them.
+
+    ``difficulty`` limits which events count, for MIDI tracks that hold the
+    events of every difficulty.
+    """
+    changes = []
+    for event in events:
+        match = _MIX_EVENT.fullmatch(event.text)
+        if match and (difficulty is None or int(match[1]) == difficulty):
+            changes.append((event.tick, match[2] == "d"))
+    if not any(on for _, on in changes):
+        return notes
+    changes.sort(key=lambda item: item[0])
+    ticks = [tick for tick, _ in changes]
+    result = []
+    for note in notes:
+        index = bisect_right(ticks, note.tick) - 1
+        if index >= 0 and changes[index][1]:
+            pads = tuple(
+                (pad, length, flags | DrumFlag.DISCO_FLIP)
+                if pad in (DrumPad.RED, DrumPad.YELLOW)
+                else (pad, length, flags)
+                for pad, length, flags in note.pads
+            )
+            note = DrumNote(note.tick, pads)
+        result.append(note)
+    return result
 
 
 def hopo_threshold(metadata: Metadata, resolution: int, default: int) -> int:

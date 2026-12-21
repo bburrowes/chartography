@@ -101,7 +101,7 @@ def activation_pad(note: DrumNote) -> DrumPad:
     if not note.pads:
         raise ValueError("note has no pads")
     # Kick comes first in the list, so any other pad is chosen over it.
-    return max((pad for pad, _, _ in note.pads), key=PADS_LEFT_TO_RIGHT.index)
+    return max((pad for pad, _, _ in note.played), key=PADS_LEFT_TO_RIGHT.index)
 
 
 @dataclass(frozen=True, slots=True)

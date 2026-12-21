@@ -64,6 +64,36 @@ class DrumNote:
     tick: int
     pads: tuple[tuple[DrumPad, int, DrumFlag], ...]
 
+    @property
+    def played(self) -> tuple[tuple[DrumPad, int, DrumFlag], ...]:
+        """The pads as they are played, with any disco flip carried out.
+
+        Disco beats are charted with the hi-hat on red and the snare on yellow.
+        On pro drums, those red notes are yellow cymbals, and the yellow notes
+        are red.
+
+        Returns:
+            The pads, in the same form as ``pads``.
+
+        Example:
+            >>> from chartography.model.enums import DrumFlag, DrumPad
+            >>> note = DrumNote(0, ((DrumPad.RED, 0, DrumFlag.DISCO_FLIP),))
+            >>> note.played
+            ((<DrumPad.YELLOW: 'yellow'>, 0, <DrumFlag.CYMBAL: 1>),)
+        """
+        if not any(DrumFlag.DISCO_FLIP in flags for _, _, flags in self.pads):
+            return self.pads
+        result = []
+        for pad, length, flags in self.pads:
+            if DrumFlag.DISCO_FLIP in flags:
+                flags &= ~(DrumFlag.DISCO_FLIP | DrumFlag.CYMBAL)
+                if pad is DrumPad.RED:
+                    pad, flags = DrumPad.YELLOW, flags | DrumFlag.CYMBAL
+                else:
+                    pad = DrumPad.RED
+            result.append((pad, length, flags))
+        return tuple(result)
+
 
 @dataclass(frozen=True, slots=True)
 class VocalNote:

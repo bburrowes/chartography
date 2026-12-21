@@ -11,6 +11,7 @@ from chartography.errors import ChartParseError, Severity
 from chartography.io import _chart_codes as codes
 from chartography.io._common import (
     Problems,
+    add_disco_flip,
     add_global_text,
     fix_held_lanes,
     fix_overlaps,
@@ -355,9 +356,12 @@ def _read_track(
     phrases = fix_overlaps(phrases, name, problems)
 
     if is_drums and kit is not None:
+        notes = _drum_notes(found, kit, name, problems)
+        if kit is DrumKit.FOUR_LANE_PRO:
+            notes = add_disco_flip(notes, texts, None)
         return Track[DrumNote](
             key,
-            _drum_notes(found, kit, name, problems),
+            notes,
             phrases,
             texts,
             found.extras,

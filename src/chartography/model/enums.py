@@ -120,7 +120,11 @@ class NoteFlag(Flag):
 
 
 class DrumFlag(Flag):
-    """Modifiers on a single drum pad hit."""
+    """Modifiers on a single drum pad hit.
+
+    ``DISCO_FLIP`` is set on red and yellow in sections where pro drums swap
+    them. The pads themselves are kept as charted: see ``DrumNote.played``.
+    """
 
     NONE = 0
     CYMBAL = auto()
@@ -128,6 +132,7 @@ class DrumFlag(Flag):
     GHOST = auto()
     DOUBLE_KICK = auto()
     FLAM = auto()
+    DISCO_FLIP = auto()
 
 
 class NoteKind(Enum):

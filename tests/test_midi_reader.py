@@ -329,6 +329,23 @@ def test_fills_become_big_rock_endings_after_a_coda() -> None:
     assert spans(song.tracks[DRUMS], PhraseKind.BIG_ROCK_ENDING) == [(960, 1440)]
 
 
+def test_disco_flip_swaps_red_and_yellow_on_pro_drums() -> None:
+    hits = [event for tick in (0, 480, 960) for event in note(tick, 97) + note(tick, 98)]
+    mix = [text(480, "[mix 3 drums2d]"), text(960, "[mix 3 drums2]"), text(0, "[mix 0 drums2d]")]
+    pro = drums(*hits, *mix, ini=Metadata(pro_drums=True))
+    normal = {(DrumPad.RED, DrumFlag.NONE), (DrumPad.YELLOW, DrumFlag.CYMBAL)}
+    assert [{(pad, flags) for pad, _, flags in n.played} for n in pro.notes] == [normal] * 3
+    assert [DrumFlag.DISCO_FLIP in n.pads[0][2] for n in pro.notes] == [False, True, False]
+
+    red_only = drums(note(0, 97), text(0, "[mix_3_drums0d]"), ini=Metadata(pro_drums=True))
+    assert red_only.notes[0].played == ((DrumPad.YELLOW, 0, DrumFlag.CYMBAL),)
+    without_flip = drums(
+        note(0, 97), text(0, "[mix 3 drums0dnoflip]"), ini=Metadata(pro_drums=True)
+    )
+    assert without_flip.notes[0].played == ((DrumPad.RED, 0, DrumFlag.NONE),)
+    assert drums(note(0, 97), text(0, "[mix 3 drums0d]")).notes[0].pads[0][2] == DrumFlag.NONE
+
+
 def test_only_the_first_fill_marker_counts() -> None:
     track = drums(note(0, 97), note(0, 120, 480), note(960, 121, 480))
     assert spans(track, PhraseKind.DRUM_ACTIVATION) == [(0, 481)]

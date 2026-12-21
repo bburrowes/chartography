@@ -39,7 +39,7 @@ def score_drums(
     for note in track.notes:
         pads = [
             (PADS_LEFT_TO_RIGHT.index(pad), flags)
-            for pad, _, flags in note.pads
+            for pad, _, flags in note.played
             if double_kick or DrumFlag.DOUBLE_KICK not in flags
         ]
         if not pads:

@@ -12,6 +12,7 @@ from chartography.errors import Severity
 from chartography.io import _midi_codes as codes
 from chartography.io._common import (
     Problems,
+    add_disco_flip,
     add_global_text,
     fix_held_lanes,
     fix_overlaps,
@@ -390,6 +391,7 @@ def _read_frets(
             list(part.texts),
             hopo_threshold=threshold,
             hopo_from_chord=False,
+            base_score_sustain=settings.resolution // 3,
         )
 
 
@@ -472,6 +474,8 @@ def _read_drums(
             for tick, pads in sorted(hits.items())
             if pads
         ]
+        if kit is DrumKit.FOUR_LANE_PRO:
+            notes = add_disco_flip(notes, part.texts, key.difficulty)
         if notes:
             phrases = shared + _lane_phrases(part, codes.DRUM_LANE_PITCHES, key.difficulty)
             phrases = fix_overlaps(phrases, part.name, problems)

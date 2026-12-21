@@ -82,7 +82,7 @@ class FretScore:
             # Lanes with different lengths are scored separately.
             uneven = len(set(lanes)) > 1
             scored = lanes if uneven else lanes[:1]
-            held += sum(scored)
+            held += sum(x for x in scored if x >= track.base_score_sustain)
             self.bonuses.append(rules.note_bonus * (len(lanes) if uneven else 1))
             start = self.ticks[count - 1]
             self._sustains_at.append(tuple(self._sustain(start, x) for x in scored if x > 0))

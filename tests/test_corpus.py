@@ -3,20 +3,21 @@
 Uses a fixed sample unless CHARTOGRAPHY_CORPUS_FULL=1. Songs are only read.
 """
 
+import json
 import operator
 import os
 import random
 from concurrent.futures import ProcessPoolExecutor
 from functools import cache
 from pathlib import Path
-from typing import cast
+from typing import Any, cast
 
 import pytest
 
 import chartography
 from chartography import ChartParseError, Difficulty, Instrument, TempoMap, Track, TrackKey
 from chartography.analysis.rules import CLONE_HERO
-from chartography.analysis.starpower import average_multiplier
+from chartography.analysis.starpower import PathSettings, average_multiplier
 from chartography.model import AnyTrack, DrumKit, DrumNote, PhraseKind
 
 CORPUS = os.environ.get("CHARTOGRAPHY_CORPUS", "")
@@ -61,6 +62,32 @@ def test_real_songs_load(suffix: str) -> None:
     with ProcessPoolExecutor(min(MAX_WORKERS, os.cpu_count() or 1)) as pool:
         failures = [failure for failure in pool.map(try_load, charts, chunksize=8) if failure]
     assert not failures, f"{len(failures)} of {len(charts)} failed:\n" + "\n".join(failures[:20])
+
+
+REAL_SCORES = json.loads((Path(__file__).parent / "data" / "leaderboards.json").read_text("utf-8"))
+
+
+@pytest.mark.parametrize("facts", REAL_SCORES, ids=lambda f: f"{f['folder']} {f['instrument']}")
+def test_scoring_agrees_with_the_leaderboards(facts: dict[str, Any]) -> None:
+    """Compare with the best full combos on Clone Hero's leaderboards.
+
+    They were played without the modifier that adds double kicks.
+    """
+    parts = (facts["pack"], facts["folder"])
+    chart = next((path for path in all_charts() if path.parts[-3:-1] == parts), None)
+    if chart is None:
+        pytest.skip(f"{facts['folder']} is not in CHARTOGRAPHY_CORPUS")
+    key = TrackKey(Instrument[facts["instrument"]], Difficulty.EXPERT)
+    song = chartography.load(chart, tracks=[key])
+    settings = PathSettings(double_kick=False)
+    result = average_multiplier(song.tracks[key], song.tempo_map, settings=settings)
+    assert result.base_score == facts["base_score"]
+    without = result.score_without_sp - result.note_bonus
+    assert without == facts["score_without_sp"]
+    assert result.note_bonus == facts["note_bonus"]
+    star_power = result.optimal_score - result.score_without_sp
+    # Nobody can beat the best path, but on these charts someone comes close.
+    assert facts["star_power"] <= star_power <= facts["star_power"] * 1.02
 
 
 def load_glitch(instrument: Instrument) -> tuple[AnyTrack, TempoMap]:

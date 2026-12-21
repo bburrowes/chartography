@@ -82,11 +82,26 @@ def test_a_lane_played_again_cuts_its_sustain() -> None:
     assert scores(chart(notes)) == (150, 100 + 28 + 28 + 4)
 
 
-def test_bass_can_reach_a_higher_multiplier() -> None:
-    bass = chart(beats(20), instrument=Instrument.BASS)
-    assert average_multiplier(bass, TEMPO).score_without_sp < 50 * 4 * 80 + 160
-    yarg = average_multiplier(bass, TEMPO, rules=YARG)
+@pytest.mark.parametrize("instrument", [Instrument.BASS, Instrument.GHL_BASS])
+def test_bass_is_scored_separately_for_each_game(instrument: Instrument) -> None:
+    phrases = [(0, 200), (768, 968)]
+    bass = chart(beats(20), phrases, instrument)
+    guitar = chart(beats(20), phrases)
+
+    clone_hero = average_multiplier(bass, TEMPO, rules=CLONE_HERO, settings=EXACT)
+    assert clone_hero == average_multiplier(guitar, TEMPO, settings=EXACT)
+    assert clone_hero.score_without_sp == 50 * (9 + 20 + 30 + 4 * 51) + 160
+
+    yarg = average_multiplier(bass, TEMPO, rules=YARG, settings=EXACT)
     assert yarg.score_without_sp == 50 * (9 + 20 + 30 + 40 + 50 + 6 * 31)
+    # Star power covers 17 notes in both games, but adds 6x instead of 4x.
+    assert yarg.optimal_score - yarg.score_without_sp == 17 * 50 * 6
+    assert clone_hero.optimal_score - clone_hero.score_without_sp == 17 * 50 * 4
+
+
+def test_only_bass_goes_past_four_in_yarg() -> None:
+    guitar = average_multiplier(chart(beats(20)), TEMPO, rules=YARG)
+    assert guitar.score_without_sp == 50 * (9 + 20 + 30 + 4 * 51)
 
 
 def test_average_leaves_out_the_note_bonus() -> None:

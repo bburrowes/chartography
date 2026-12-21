@@ -476,6 +476,15 @@ def average_multipliers(
         ...     print(instrument.name, result.average)
         GUITAR 4.812
         DRUMS 4.655
+
+        Games can be compared by choosing the rules. Bass differs the most,
+        since YARG lets its multiplier reach 6x instead of 4x:
+
+        >>> for rules in (CLONE_HERO, YARG):  # doctest: +SKIP
+        ...     result = average_multipliers(song, rules=rules)[Instrument.BASS]
+        ...     print(rules.name, result.average)
+        Clone Hero 5.057
+        YARG 7.537
     """
     return {
         key.instrument: average_multiplier(track, song.tempo_map, rules=rules, settings=settings)

@@ -17,6 +17,7 @@ class ScoringRules:
     The defaults are Clone Hero's rules.
 
     Attributes:
+        name: Name of the game.
         note_points: Points for each fretted note in a chord at 1x.
         note_bonus: Points for each fretted note that nothing multiplies. A
             chord with uneven sustains earns it for every lane. It does not
@@ -37,7 +38,8 @@ class ScoringRules:
         notes_per_multiplier: Notes in a row needed for each multiplier step. A
             fretted chord counts once, but every pad in a drum chord counts.
         max_multiplier: Highest multiplier without star power.
-        bass_max_multiplier: The same, for bass.
+        bass_max_multiplier: The same, for 5-fret and 6-fret bass. Clone Hero
+            stops at 4x as on guitar, but YARG goes up to 6x.
         star_power_factor: What star power multiplies the multiplier by.
         phrase_gain: Part of the bar filled by a star power phrase.
         whammy_gain_per_beat: Part of the bar filled by a beat of whammy.
@@ -57,6 +59,7 @@ class ScoringRules:
         6
     """
 
+    name: str = "Clone Hero"
     note_points: int = 50
     note_bonus: int = 2
     sustain_points_per_beat: int = 25
@@ -144,6 +147,7 @@ a real score.
 """
 
 YARG: Final = ScoringRules(
+    name="YARG",
     note_bonus=0,
     whole_sustain_steps=False,
     pro_tom_points=60,

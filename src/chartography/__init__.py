@@ -12,16 +12,20 @@ Example:
 """
 
 from chartography import analysis, errors, io, library, model, viz
+from chartography.analysis.rules import CLONE_HERO, YARG, ScoringRules
 from chartography.errors import ChartError, ChartParseError, Diagnostic, Severity
 from chartography.io import load
 from chartography.model import Difficulty, Instrument, Song, TempoMap, Track, TrackKey
 
 __all__ = [
+    "CLONE_HERO",
+    "YARG",
     "ChartError",
     "ChartParseError",
     "Diagnostic",
     "Difficulty",
     "Instrument",
+    "ScoringRules",
     "Severity",
     "Song",
     "TempoMap",

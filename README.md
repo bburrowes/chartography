@@ -29,6 +29,9 @@ track = song.tracks[cg.TrackKey(cg.Instrument.GUITAR, cg.Difficulty.EXPERT)]
 for instrument, result in starpower.average_multipliers(song).items():
     print(instrument.name, result.average)
 
+# Clone Hero's rules are the default. YARG's differ, most of all for bass.
+yarg = starpower.average_multipliers(song, rules=cg.YARG)
+
 path = starpower.optimize(track, song.tempo_map)
 for number, page in enumerate(render_path(track, song.tempo_map, path), start=1):
     page.save(f"path-{number}.png")

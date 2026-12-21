@@ -86,9 +86,9 @@ def test_drums_are_read_well_enough_to_match_a_real_score() -> None:
     assert sum(map(operator.mul, points, combo)) == 392_130
 
 
-@pytest.mark.xfail(raises=NotImplementedError, strict=True, reason="scoring is not written yet")
 def test_scoring_matches_a_real_score() -> None:
     drums, tempo_map = load_glitch_drums()
     result = average_multiplier(drums, tempo_map)
     assert result.score_without_sp == 392_130
     assert result.base_score == 98_930
+    assert result.average is not None and result.average > 4

@@ -27,6 +27,8 @@ class ScoringRules:
             of its hit by, before combo.
         dynamics_bonus: Points a correct ghost or accent adds to its hit,
             before combo.
+        dynamics_in_base_score: Whether ghosts and accents also raise the base
+            score that average multipliers are measured against.
         notes_per_multiplier: Notes in a row needed for each multiplier step. A
             fretted chord counts once, but every pad in a drum chord counts.
         max_multiplier: Highest multiplier without star power.
@@ -38,7 +40,9 @@ class ScoringRules:
         full_bar_measures: Measures a full bar lasts.
         fill_delay_seconds: Shortest time between gaining enough star power to
             activate and the start of a drum fill, for that fill to appear.
-        hit_window_seconds: How early or late a fretted note can be hit.
+        hit_window_seconds: How early or late a note can be hit.
+        dynamic_drum_window: Whether drums use a window that depends on how
+            close together the notes are, instead of ``hit_window_seconds``.
         star_cutoffs: Average multiplier needed for each number of stars. Empty
             if the game does not base stars on the average multiplier.
 
@@ -55,6 +59,7 @@ class ScoringRules:
     pro_cymbal_points: int = 65
     dynamics_factor: int = 2
     dynamics_bonus: int = 0
+    dynamics_in_base_score: bool = True
     notes_per_multiplier: int = 10
     max_multiplier: int = 4
     bass_max_multiplier: int = 4
@@ -65,6 +70,7 @@ class ScoringRules:
     full_bar_measures: float = 8.0
     fill_delay_seconds: float = 2.0
     hit_window_seconds: float = 0.07
+    dynamic_drum_window: bool = True
     star_cutoffs: Mapping[int, float] = field(
         default_factory=lambda: MappingProxyType({3: 1.0, 4: 2.0, 5: 2.8, 6: 3.6, 7: 4.4})
     )
@@ -94,6 +100,28 @@ class ScoringRules:
             points = points * self.dynamics_factor + self.dynamics_bonus
         return points
 
+    def drum_hit_window(self, before: float, after: float) -> float:
+        """Work out how early or late a drum note can be hit.
+
+        Clone Hero's window shrinks from 86 to 48 milliseconds as notes get
+        closer together. The numbers are the ones CHOpt uses.
+
+        Args:
+            before: Seconds since the previous note.
+            after: Seconds until the next note.
+
+        Returns:
+            The window on each side of the note, in seconds.
+
+        Example:
+            >>> round(CLONE_HERO.drum_hit_window(before=1.0, after=0.05), 3)
+            0.077
+        """
+        if not self.dynamic_drum_window:
+            return self.hit_window_seconds
+        gap = sum(min(max(side, 0.0375), 0.085) for side in (before, after))
+        return -2.23425815 * gap**2 + 0.9428571428571415 * gap - 0.01
+
 
 CLONE_HERO: Final = ScoringRules()
 """Clone Hero rules.
@@ -110,7 +138,9 @@ YARG: Final = ScoringRules(
     pro_cymbal_points=60,
     dynamics_factor=1,
     dynamics_bonus=25,
+    dynamics_in_base_score=False,
     bass_max_multiplier=6,
+    dynamic_drum_window=False,
     fill_delay_seconds=0.0,  # Its engine only checks the bar at the activation note.
     star_cutoffs=MappingProxyType({}),
 )

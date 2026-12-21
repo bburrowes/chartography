@@ -192,3 +192,18 @@ class TempoMap:
             1.5
         """
         return self._measures.at(tick)
+
+    def measure_to_tick(self, measure: float) -> int:
+        """Convert a position in measures to the nearest tick.
+
+        Args:
+            measure: Measures from tick 0.
+
+        Returns:
+            The nearest tick.
+
+        Example:
+            >>> TempoMap(192).measure_to_tick(1.5)
+            1152
+        """
+        return round(self._measures.inverse(measure))

@@ -2,8 +2,12 @@
 
 from __future__ import annotations
 
+import math
+from typing import cast
+
+from chartography.analysis._drum_score import score_drums
 from chartography.analysis.rules import CLONE_HERO, ScoringRules
-from chartography.model import AnyTrack, TempoMap
+from chartography.model import AnyTrack, DrumNote, Instrument, TempoMap, Track
 
 
 def base_score(
@@ -18,6 +22,7 @@ def base_score(
     This is what average multipliers and star cutoffs are measured against.
     Solo bonuses are not included. For Clone Hero, the extra points for drum
     dynamics are, so an average multiplier cannot pass 4x without star power.
+    Only drums are supported so far.
 
     Args:
         track: Track to score.
@@ -30,9 +35,17 @@ def base_score(
 
     Example:
         >>> base_score(track, song.tempo_map)  # doctest: +SKIP
-        58250
+        98930
     """
-    raise NotImplementedError
+    if track.key.instrument is not Instrument.DRUMS:
+        raise NotImplementedError("scoring fretted instruments is not written yet")
+    chords = score_drums(
+        cast(Track[DrumNote], track),
+        rules,
+        dynamics=rules.dynamics_in_base_score,
+        double_kick=double_kick,
+    )
+    return sum(chord.unmultiplied for chord in chords)
 
 
 def star_cutoffs(
@@ -56,6 +69,10 @@ def star_cutoffs(
 
     Example:
         >>> star_cutoffs(track, song.tempo_map)[7]  # doctest: +SKIP
-        256300
+        435292
     """
-    raise NotImplementedError
+    base = base_score(track, tempo_map, rules=rules, double_kick=double_kick)
+    # Rounding first hides errors such as 2.8 * 5 being slightly above 14.
+    return {
+        stars: math.ceil(round(base * needed, 6)) for stars, needed in rules.star_cutoffs.items()
+    }

@@ -19,13 +19,14 @@ from chartography import (
 )
 from chartography.analysis import hopo, scoring, starpower, stats, validation
 from chartography.errors import MissingDependencyError
-from chartography.model import DrumNote, Metadata
+from chartography.model import Fret, FretNote, Metadata
 from chartography.viz import render
 
 TEMPO = TempoMap(192)
-TRACK = Track(TrackKey(Instrument.GUITAR, Difficulty.EXPERT))
-DRUMS: Track[DrumNote] = Track(TrackKey(Instrument.DRUMS, Difficulty.EXPERT))
-SONG = Song(Metadata(), TEMPO)
+TRACK: Track[FretNote] = Track(
+    TrackKey(Instrument.GUITAR, Difficulty.EXPERT), [FretNote(0, ((Fret.GREEN, 0),))]
+)
+SONG = Song(Metadata(), TEMPO, tracks={TRACK.key: TRACK})
 PATH = starpower.StarPowerPath()
 
 # Remove a line when its function is implemented, and test the behaviour instead.
@@ -36,7 +37,6 @@ STUBS: dict[str, Callable[[], object]] = {
     "nps_curve": lambda: stats.nps_curve(TRACK, TEMPO),
     "base_score": lambda: scoring.base_score(TRACK, TEMPO),
     "star_cutoffs": lambda: scoring.star_cutoffs(TRACK, TEMPO),
-    "drum_fills": lambda: starpower.drum_fills(DRUMS, TEMPO),
     "optimize": lambda: starpower.optimize(TRACK, TEMPO),
     "average_multiplier": lambda: starpower.average_multiplier(TRACK, TEMPO),
     "average_multipliers": lambda: starpower.average_multipliers(SONG),

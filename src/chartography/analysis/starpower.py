@@ -12,15 +12,19 @@ A drum path is therefore a choice to take or skip each fill that appears.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Final
+from typing import Final, cast
 
+from chartography.analysis._drum_path import DrumPathFinder
+from chartography.analysis._drum_score import PADS_LEFT_TO_RIGHT, score_drums
 from chartography.analysis.rules import CLONE_HERO, ScoringRules
+from chartography.analysis.scoring import base_score
 from chartography.model import (
     AnyTrack,
     Difficulty,
     DrumNote,
     DrumPad,
     Instrument,
+    PhraseKind,
     Song,
     TempoMap,
     Track,
@@ -69,16 +73,6 @@ PERFECT: Final = PathSettings()
 """Settings for a player who squeezes and whammies perfectly."""
 
 
-_PADS_LEFT_TO_RIGHT: Final = (
-    DrumPad.KICK,  # Only used when no pad is hit with it.
-    DrumPad.RED,
-    DrumPad.YELLOW,
-    DrumPad.BLUE,
-    DrumPad.ORANGE,
-    DrumPad.GREEN,
-)
-
-
 def activation_pad(note: DrumNote) -> DrumPad:
     """Find the one pad in a drum chord that activates star power.
 
@@ -102,7 +96,8 @@ def activation_pad(note: DrumNote) -> DrumPad:
     """
     if not note.pads:
         raise ValueError("note has no pads")
-    return max((pad for pad, _, _ in note.pads), key=_PADS_LEFT_TO_RIGHT.index)
+    # Kick comes first in the list, so any other pad is chosen over it.
+    return max((pad for pad, _, _ in note.pads), key=PADS_LEFT_TO_RIGHT.index)
 
 
 @dataclass(frozen=True, slots=True)
@@ -260,7 +255,8 @@ def drum_fills(track: Track[DrumNote], tempo_map: TempoMap) -> list[DrumFill]:
     """List every chance to activate star power on a drum track.
 
     Which of these appear in a run depends on the star power held at the time,
-    so ``optimize`` decides that. Fills are generated if the chart has none.
+    so ``optimize`` decides that. If the chart has none, fills are generated on
+    the first beat of a measure, at least four measures apart.
 
     Args:
         track: Drum track to search.
@@ -273,7 +269,36 @@ def drum_fills(track: Track[DrumNote], tempo_map: TempoMap) -> list[DrumFill]:
         >>> drum_fills(track, song.tempo_map)[0].pad  # doctest: +SKIP
         <DrumPad.GREEN: 'green'>
     """
-    raise NotImplementedError
+    fills = {}
+    for phrase in track.phrases:
+        if phrase.kind is not PhraseKind.DRUM_ACTIVATION:
+            continue
+        if inside := track.between(phrase.tick, phrase.end):
+            note = inside[-1]
+            fills[note.tick] = DrumFill(phrase.tick, note.tick, activation_pad(note))
+    if any(phrase.kind is PhraseKind.DRUM_ACTIVATION for phrase in track.phrases):
+        return [fills[tick] for tick in sorted(fills)]
+    return _generate_fills(track, tempo_map)
+
+
+def _generate_fills(track: Track[DrumNote], tempo_map: TempoMap) -> list[DrumFill]:
+    """Place fills in a chart that has none."""
+    fills: list[DrumFill] = []
+    if not track.notes:
+        return fills
+    leniency = 0.25  # Seconds a note may be from the start of the measure.
+    end = tempo_map.tick_to_seconds(track.notes[-1].tick) + leniency
+    measure = 1
+    while (seconds := tempo_map.tick_to_seconds(tick := tempo_map.measure_to_tick(measure))) <= end:
+        first = tempo_map.seconds_to_tick(seconds - leniency)
+        last = tempo_map.seconds_to_tick(seconds + leniency)
+        nearby = track.between(first, last + 1)
+        if nearby:
+            note = min(nearby, key=lambda item: abs(item.tick - tick))
+            start = tempo_map.measure_to_tick(measure - 0.5)
+            fills.append(DrumFill(start, note.tick, activation_pad(note), generated=True))
+        measure += 4 if nearby else 1
+    return fills
 
 
 def optimize(
@@ -286,7 +311,8 @@ def optimize(
     """Find the star power path with the highest score.
 
     Assumes every note is hit, apart from drum activation notes that are left
-    out to skip a fill. On drums, star power is only activated at fills.
+    out to skip a fill. On drums, star power is only activated at fills. Only
+    drums are supported so far.
 
     Args:
         track: Track to optimise.
@@ -300,9 +326,42 @@ def optimize(
     Example:
         >>> path = optimize(track, song.tempo_map)  # doctest: +SKIP
         >>> path.notation  # doctest: +SKIP
-        '2-2(+1)-3'
+        '0-1-0'
     """
-    raise NotImplementedError
+    if track.key.instrument is not Instrument.DRUMS:
+        raise NotImplementedError("paths for fretted instruments are not written yet")
+    drums = cast(Track[DrumNote], track)
+    chords = score_drums(drums, rules, dynamics=settings.dynamics, double_kick=settings.double_kick)
+    played = {chord.tick for chord in chords}
+    finder = DrumPathFinder(
+        chords,
+        [phrase for phrase in track.phrases if phrase.kind is PhraseKind.STAR_POWER],
+        [
+            (fill.start_tick, fill.activation_tick)
+            for fill in drum_fills(drums, tempo_map)
+            if fill.activation_tick in played
+        ],
+        tempo_map,
+        rules,
+        settings.squeeze,
+    )
+    steps, unused = finder.best()
+    return StarPowerPath(
+        activations=tuple(
+            Activation(
+                start_tick=step.start_tick,
+                end_tick=tempo_map.measure_to_tick(step.end_measure),
+                phrases=step.phrases,
+                overlapped=step.overlapped,
+                gain=step.gain,
+                skipped_fills=step.skipped_fills,
+                needs_early_hit=step.needs_early_hit,
+            )
+            for step in steps
+        ),
+        score=sum(chord.points for chord in chords) + sum(step.gain for step in steps),
+        unused_phrases=unused,
+    )
 
 
 def average_multiplier(
@@ -313,6 +372,8 @@ def average_multiplier(
     settings: PathSettings = PERFECT,
 ) -> MultiplierResult:
     """Calculate the average multiplier of one track.
+
+    Only drums are supported so far.
 
     Args:
         track: Track to score.
@@ -328,7 +389,12 @@ def average_multiplier(
         >>> f"{result.average:.3f}x"  # doctest: +SKIP
         '4.812x'
     """
-    raise NotImplementedError
+    path = optimize(track, tempo_map, rules=rules, settings=settings)
+    return MultiplierResult(
+        base_score=base_score(track, tempo_map, rules=rules, double_kick=settings.double_kick),
+        score_without_sp=path.score - sum(item.gain for item in path.activations),
+        optimal_score=path.score,
+    )
 
 
 def average_multipliers(
@@ -340,7 +406,8 @@ def average_multipliers(
 ) -> dict[Instrument, MultiplierResult]:
     """Calculate the average multiplier of every instrument in a song.
 
-    Vocals are left out because they are not scored this way.
+    Vocals are left out because they are not scored this way. Not usable yet for
+    songs with fretted instruments, which cannot be scored.
 
     Args:
         song: Song to score.
@@ -357,4 +424,8 @@ def average_multipliers(
         GUITAR 4.812
         DRUMS 4.655
     """
-    raise NotImplementedError
+    return {
+        key.instrument: average_multiplier(track, song.tempo_map, rules=rules, settings=settings)
+        for key, track in song.tracks.items()
+        if key.difficulty is difficulty and track.notes
+    }

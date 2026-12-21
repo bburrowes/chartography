@@ -3,9 +3,10 @@
 Load, analyse and draw rhythm game charts for Clone Hero and YARG.
 
 > **Status: early.** Loading `.chart` and `.mid` files with their `song.ini`
-> works, and so does converting between ticks, seconds and measures. Library
-> scanning, analysis and drawing are declared and documented, but raise
-> `NotImplementedError`.
+> works, and so does converting between ticks, seconds and measures. Scores, star
+> cutoffs, star power paths and average multipliers work for drums. The same for
+> fretted instruments, library scanning, other analysis and drawing are declared
+> and documented, but raise `NotImplementedError`.
 
 ## Setup
 

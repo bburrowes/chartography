@@ -15,6 +15,7 @@ from chartography.io._common import (
     add_disco_flip,
     add_global_text,
     fix_held_lanes,
+    fix_held_pads,
     fix_overlaps,
     hopo_threshold,
     without_brackets,
@@ -474,6 +475,7 @@ def _read_drums(
             for tick, pads in sorted(hits.items())
             if pads
         ]
+        notes = fix_held_pads(notes)
         if kit is DrumKit.FOUR_LANE_PRO:
             notes = add_disco_flip(notes, part.texts, key.difficulty)
         if notes:

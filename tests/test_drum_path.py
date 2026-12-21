@@ -85,6 +85,15 @@ def test_fills_use_the_last_note_inside_them() -> None:
     assert not fill.generated
 
 
+@pytest.mark.parametrize(("gap", "expected"), [(3, 4 * 480), (30, 3 * 480)])
+def test_fills_that_end_just_before_the_downbeat_use_it(gap: int, expected: int) -> None:
+    pads = ((DrumPad.RED, 0, DrumFlag.NONE),)
+    notes = [DrumNote(beat * 480, pads) for beat in range(8)]
+    fill = Phrase(960, 960 - gap, PhraseKind.DRUM_ACTIVATION)
+    track = Track(TrackKey(Instrument.DRUMS, Difficulty.EXPERT), notes, [fill])
+    assert [found.activation_tick for found in drum_fills(track, TempoMap(480))] == [expected]
+
+
 def test_fills_are_generated_when_there_are_none() -> None:
     track = chart(12, [], [])
     # Nothing is played on the first beat of measure 1, so the next one is used.

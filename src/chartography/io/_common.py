@@ -127,6 +127,17 @@ def fix_held_lanes(notes: list[FretNote]) -> tuple[list[FretNote], list[int]]:
     return fixed, changed
 
 
+def fix_held_pads(notes: list[DrumNote]) -> list[DrumNote]:
+    """Resolve pads that are hit while the same pad is held."""
+    fixed = []
+    for note, lengths in zip(notes, held_lengths(notes), strict=True):
+        pads = tuple(
+            (pad, length, flags) for (pad, _, flags), length in zip(note.pads, lengths, strict=True)
+        )
+        fixed.append(note if pads == note.pads else DrumNote(note.tick, pads))
+    return fixed
+
+
 def fix_overlaps(phrases: Iterable[Phrase], source: str, problems: Problems) -> list[Phrase]:
     """Resolve star power phrases and solos that overlap, as Clone Hero does.
 

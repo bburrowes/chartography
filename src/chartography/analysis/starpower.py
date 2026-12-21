@@ -273,6 +273,10 @@ def drum_fills(track: Track[DrumNote], tempo_map: TempoMap) -> list[DrumFill]:
     so ``optimize`` decides that. If the chart has none, fills are generated on
     the first beat of a measure, at least four measures apart.
 
+    Star power is activated by the last note of a fill. Some charts end their
+    fills a few ticks before the downbeat, and the game still uses the note on
+    the downbeat.
+
     Args:
         track: Drum track to search.
         tempo_map: Timing for the song.
@@ -285,10 +289,12 @@ def drum_fills(track: Track[DrumNote], tempo_map: TempoMap) -> list[DrumFill]:
         <DrumPad.GREEN: 'green'>
     """
     fills = {}
+    # Leaderboard scores confirm this for gaps of 1/96 of a beat. The exact limit is unknown.
+    leniency = tempo_map.resolution // 64
     for phrase in track.phrases:
         if phrase.kind is not PhraseKind.DRUM_ACTIVATION:
             continue
-        if inside := track.between(phrase.tick, phrase.end):
+        if inside := track.between(phrase.tick, phrase.end + leniency):
             note = inside[-1]
             fills[note.tick] = DrumFill(phrase.tick, note.tick, activation_pad(note))
     if any(phrase.kind is PhraseKind.DRUM_ACTIVATION for phrase in track.phrases):

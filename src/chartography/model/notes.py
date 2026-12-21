@@ -116,7 +116,7 @@ class VocalNote:
     lyric: str
 
 
-def held_lengths(notes: Iterable[FretNote]) -> list[list[int]]:
+def held_lengths(notes: Iterable[FretNote | DrumNote]) -> list[list[int]]:
     """Work out how long each lane is held when the same lane overlaps itself.
 
     Playing a lane again cuts its earlier sustain short, and the new one lasts
@@ -126,7 +126,7 @@ def held_lengths(notes: Iterable[FretNote]) -> list[list[int]]:
         notes: Notes in tick order.
 
     Returns:
-        For each note, the length of each of its lanes.
+        For each note, the length of each of its lanes or pads.
 
     Example:
         >>> from chartography.model.enums import Fret
@@ -136,13 +136,23 @@ def held_lengths(notes: Iterable[FretNote]) -> list[list[int]]:
         [[192], [108]]
     """
     result = []
-    previous: dict[Fret | GHLFret, tuple[list[int], int, int]] = {}
+    previous: dict[Fret | GHLFret | DrumPad, tuple[list[int], int, int]] = {}
     for note in notes:
-        lengths = [length for _, length in note.lanes]
+        lanes: list[Fret | GHLFret | DrumPad]
+        if isinstance(note, DrumNote):
+            lanes = [pad for pad, _, _ in note.pads]
+            lengths = [length for _, length, _ in note.pads]
+        else:
+            lanes = [lane for lane, _ in note.lanes]
+            lengths = [length for _, length in note.lanes]
         result.append(lengths)
-        for index, (lane, _) in enumerate(note.lanes):
+        for index, lane in enumerate(lanes):
             if lane in previous:
                 earlier, slot, start = previous[lane]
+                if start == note.tick:  # Both kicks at once. Follow the longer one.
+                    if lengths[index] > earlier[slot]:
+                        previous[lane] = (lengths, index, start)
+                    continue
                 overlap = start + earlier[slot] - note.tick
                 if overlap > 0:
                     lengths[index] = max(lengths[index], overlap)

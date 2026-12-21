@@ -314,6 +314,12 @@ def test_fifth_lane_depends_on_the_kit() -> None:
     ]
 
 
+def test_held_pads_end_when_hit_again() -> None:
+    # Two notes of one pitch cannot overlap in MIDI, but both kick pitches are one pad.
+    track = drums(note(0, 96, 960), note(480, 95, 240), note(1920, 96, 240), note(1920, 95, 480))
+    assert [[length for _, length, _ in n.pads] for n in track.notes] == [[480], [480], [240, 480]]
+
+
 def test_flams_apply_to_the_whole_chord() -> None:
     pads = drums(note(0, 96), note(0, 97), note(0, 109)).notes[0].pads
     assert [flags for _, _, flags in pads] == [DrumFlag.FLAM, DrumFlag.FLAM]

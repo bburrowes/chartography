@@ -195,6 +195,7 @@ def _check_difficulties(song: Song) -> Iterator[Diagnostic]:
         model = [phrase.tick for phrase in _of_kind(hardest, PhraseKind.STAR_POWER)]
         for track in tracks.values():
             if track is not expert and expert is not None and len(track.notes) > 20:
+                # scan-chart also compares phrases, so it misses copies without Expert's roll lanes.
                 if track.notes == expert.notes:
                     yield _problem("difficulty-not-reduced", source=_name(track))
             starts = [phrase.tick for phrase in _of_kind(track, PhraseKind.STAR_POWER)]

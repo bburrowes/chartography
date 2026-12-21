@@ -100,13 +100,16 @@ if __name__ == "__main__":
 Leave out the `save` line to only see what would change. Lines that are not changed stay
 exactly as they are.
 
-- `edit_ini` sets, adds or removes any value in `song.ini`.
+- `edit_ini` sets, adds or removes any value in `song.ini`. With `create=True`, it makes a
+  `song.ini` for a song that has none, starting from what the chart says.
 - `edit_chart` changes, adds or removes events in a `.chart` file.
 - `edit_midi` does the same for notes and text in a `.mid` file. Tempo, time signatures and
   SysEx events are kept as they are. If a pack has both formats, check `path.suffix` of each
   `scan` entry to choose between the two.
 - `resize_image` and `resize_images` fix album art and backgrounds, by cropping, padding or
   stretching.
+- `replace_image` puts new album art or a new background in a song folder, at the right
+  size, keeping the name and format of the image it replaces.
 - `mark_explicit` sets `explicit_lyrics` when the lyrics have strong profanity or slurs. The
   list of slurs is downloaded on first use and is not part of this package.
 

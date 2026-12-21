@@ -18,7 +18,8 @@ class FileEdit:
 
     Attributes:
         path: File to change.
-        before: Contents when the change was planned.
+        before: Contents when the change was planned, or ``None`` if the file
+            does not exist yet and saving creates it.
         after: Contents to write.
         changes: What is different, one line for each change.
 
@@ -29,10 +30,12 @@ class FileEdit:
         >>> print(edit)
         song.ini
           a: 1 -> 2
+        >>> FileEdit(Path("song.ini"), None, b"a = 1").creates
+        True
     """
 
     path: Path
-    before: bytes = field(repr=False)
+    before: bytes | None = field(repr=False)
     after: bytes = field(repr=False)
     changes: tuple[str, ...] = ()
 
@@ -49,6 +52,19 @@ class FileEdit:
         """
         return self.before != self.after
 
+    @property
+    def creates(self) -> bool:
+        """Whether saving would create a new file.
+
+        Returns:
+            ``True`` if the file did not exist when the change was planned.
+
+        Example:
+            >>> FileEdit(Path("song.ini"), b"a = 1", b"a = 2").creates
+            False
+        """
+        return self.before is None
+
     def __str__(self) -> str:
         """Describe the change over several lines."""
         return "\n  ".join([str(self.path), *(self.changes or ("no changes",))])
@@ -62,10 +78,12 @@ class FileEdit:
         Args:
             backup: Folder to copy the original file to first. It is kept under
                 its full path, so files from many songs can share one folder. If
-                the file is already there, that older copy is kept.
+                the file is already there, that older copy is kept. A new file
+                has nothing to copy.
 
         Raises:
-            ChartError: If the file has changed since the edit was planned.
+            ChartError: If the file has changed since the edit was planned, or
+                has been made since an edit that creates it was planned.
             OSError: If the file cannot be written.
 
         Example:
@@ -73,9 +91,12 @@ class FileEdit:
         """
         if not self.changed:
             return
-        if self.path.read_bytes() != self.before:
+        if self.before is None:
+            if self.path.exists():
+                raise ChartError(f"the file was made after this edit was planned: {self.path}")
+        elif self.path.read_bytes() != self.before:
             raise ChartError(f"the file has changed since this edit was planned: {self.path}")
-        if backup is not None:
+        if backup is not None and self.before is not None:
             full = self.path.resolve()
             drive = "".join(c if c.isalnum() else "_" for c in full.drive.rstrip(":"))
             copy = _long(Path(backup, drive, *full.parts[1:]))

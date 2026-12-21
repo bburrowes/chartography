@@ -24,7 +24,7 @@ Example:
 from chartography.edit.chart import ChartEvent, edit_chart
 from chartography.edit.explicit import mark_explicit
 from chartography.edit.files import FileEdit
-from chartography.edit.images import resize_image, resize_images
+from chartography.edit.images import replace_image, resize_image, resize_images
 from chartography.edit.ini import edit_ini
 from chartography.edit.midi import MidiEvent, MidiNote, MidiText, edit_midi
 
@@ -38,6 +38,7 @@ __all__ = [
     "edit_ini",
     "edit_midi",
     "mark_explicit",
+    "replace_image",
     "resize_image",
     "resize_images",
 ]

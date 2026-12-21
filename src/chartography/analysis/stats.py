@@ -24,7 +24,10 @@ from chartography.model import (
 class TrackStats:
     """Summary of a track.
 
-    A chord counts as one note.
+    Notes are counted as Clone Hero counts them. On fretted instruments a chord
+    is one note. On drums every pad is a note, double kicks included, so a kick
+    and a snare together are two. Everything else counts a chord once, on drums
+    too: ``chords``, ``sustains`` and the notes per second.
 
     Attributes:
         notes: Number of notes.
@@ -34,8 +37,9 @@ class TrackStats:
         taps: Tap notes. Zero for drums.
         sustains: Notes with a length.
         duration_seconds: Time from the first note to the last.
-        average_nps: Notes per second over that time.
-        peak_nps: Highest notes per second in any one-second window.
+        average_nps: Notes per second over that time, counting a chord once.
+        peak_nps: Highest notes per second in any one-second window, counting
+            a chord once.
         star_power_phrases: Number of star power phrases.
         solos: Number of solos.
 
@@ -91,7 +95,7 @@ def summarize(track: AnyTrack, tempo_map: TempoMap) -> TrackStats:
     most = max(bisect_left(times, time + 1.0) - index for index, time in enumerate(times))
     phrases = Counter(phrase.kind for phrase in track.phrases)
     return TrackStats(
-        notes=len(times),
+        notes=sum(sizes) if track.key.instrument is Instrument.DRUMS else len(times),
         chords=sum(size > 1 for size in sizes),
         strums=kinds[NoteKind.STRUM],
         hopos=kinds[NoteKind.HOPO],

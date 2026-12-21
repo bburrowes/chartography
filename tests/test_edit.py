@@ -13,6 +13,7 @@ from chartography.edit import (
     FileEdit,
     edit_chart,
     edit_ini,
+    replace_image,
     resize_image,
     resize_images,
 )
@@ -120,6 +121,44 @@ def test_missing_or_damaged_ini(song: Path) -> None:
     (song / "song.ini").unlink()
     with pytest.raises(FileNotFoundError):
         edit_ini(song, {"year": 1})
+
+
+def test_a_missing_ini_can_be_created_from_the_chart(song: Path) -> None:
+    (song / "song.ini").unlink()
+    chart = CHART.replace(b'  Name = "Example"\n', b'  Name = "Example"\n  Offset = 0.5\n')
+    (song / "notes.chart").write_bytes(chart)
+    edit = edit_ini(song, {"icon": "pack", "name": "Other"}, create=True)
+    assert edit.creates and edit.changed and edit.path == song / "song.ini"
+    assert edit.after == b"[song]\r\nname = Other\r\ndelay = 500\r\nicon = pack\r\n"
+    assert edit.changes[0] == "song.ini: created from the chart"
+    edit.save(backup=song.parent / "backup")
+    assert read_ini((song / "song.ini").read_bytes()).name == "Other"
+    assert not (song.parent / "backup").exists()  # There was nothing to copy.
+
+
+def test_create_is_ignored_when_there_is_an_ini(song: Path) -> None:
+    assert edit_ini(song, {"year": 1}, create=True) == edit_ini(song, {"year": 1})
+    assert not edit_ini(song, {"year": 1998}, create=True).changed
+
+
+def test_an_ini_for_a_midi_chart_starts_empty(tmp_path: Path) -> None:
+    (tmp_path / "notes.mid").write_bytes(b"MThd\x00\x00\x00\x06\x00\x01\x00\x00\x01\xe0")
+    assert edit_ini(tmp_path, {"name": "x"}, create=True).after == b"[song]\r\nname = x\r\n"
+    assert edit_ini(tmp_path, {}, create=True).after == b"[song]\r\n"
+
+
+def test_an_ini_is_not_created_without_a_chart(tmp_path: Path) -> None:
+    with pytest.raises(FileNotFoundError):
+        edit_ini(tmp_path, {"name": "x"}, create=True)
+
+
+def test_a_new_file_that_appeared_meanwhile_is_not_overwritten(song: Path) -> None:
+    (song / "song.ini").unlink()
+    edit = edit_ini(song, {"year": 1}, create=True)
+    (song / "song.ini").write_bytes(b"[song]\nname = Other")
+    with pytest.raises(ChartError, match="was made after"):
+        edit.save()
+    assert (song / "song.ini").read_bytes() == b"[song]\nname = Other"
 
 
 # --- .chart
@@ -243,6 +282,69 @@ def test_images_that_are_fine_are_not_touched(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="size is needed"):
         resize_image(tmp_path / "other.png")
     assert resize_image(tmp_path / "other.png", (20, 20)).changed
+
+
+def test_animated_images_of_the_right_size_are_left_alone(tmp_path: Path) -> None:
+    frames = [Image.new("RGB", (1280, 720), colour) for colour in ("red", "blue")]
+    frames[0].save(tmp_path / "background.gif", save_all=True, append_images=frames[1:])
+    assert resize_images(tmp_path) == []
+
+
+def picture_bytes(path: Path) -> tuple[tuple[int, int], str | None]:
+    with Image.open(path) as image:
+        return image.size, image.format
+
+
+def test_replacing_album_art_keeps_names_and_formats(tmp_path: Path) -> None:
+    source = tmp_path / "new art.png"
+    Image.new("RGBA", (900, 600), (255, 0, 0, 128)).save(source)
+    song = tmp_path / "song"
+    song.mkdir()
+    picture(song / "album.jpg", (100, 100), "JPEG")
+    picture(song / "album.png", (100, 100))
+    edits = replace_image(song, source, "album")
+    assert [edit.path.name for edit in edits] == ["album.jpg", "album.png"]
+    assert edits[0].changes == ("replaced with new art.png (512x512, crop)",)
+    for edit in edits:
+        edit.save()
+    assert picture_bytes(song / "album.jpg") == ((512, 512), "JPEG")
+    assert picture_bytes(song / "album.png") == ((512, 512), "PNG")
+    assert sorted(item.name for item in song.iterdir()) == ["album.jpg", "album.png"]
+
+
+def test_replacing_backgrounds(tmp_path: Path) -> None:
+    source = tmp_path / "photo.jpg"
+    picture(source, (2000, 1500), "JPEG")
+    song = tmp_path / "song"
+    song.mkdir()
+    picture(song / "background2.png", (10, 10))
+    (edit,) = replace_image(song, source, "background", fit="pad")
+    assert edit.creates and edit.path.name == "background.jpg"
+    edit.save(backup=tmp_path / "backup")
+    assert picture_bytes(song / "background.jpg") == ((1920, 1080), "JPEG")
+    assert picture_bytes(song / "background2.png") == ((10, 10), "PNG")
+    picture(song / "background.webp", (10, 10), "WEBP")
+    names = [edit.path.name for edit in replace_image(song, source, "background", size=(64, 36))]
+    assert names == ["background.jpg", "background.webp"]
+
+
+def test_replacing_with_the_same_picture_changes_nothing(tmp_path: Path) -> None:
+    source = tmp_path / "art.png"
+    picture(source, (512, 512))
+    (tmp_path / "song").mkdir()
+    for edit in replace_image(tmp_path / "song", source, "album"):
+        edit.save()
+    assert replace_image(tmp_path / "song", source, "album") == []
+
+
+def test_replacing_with_bad_arguments(tmp_path: Path) -> None:
+    (tmp_path / "bad.png").write_bytes(b"not an image")
+    with pytest.raises(ChartError):
+        replace_image(tmp_path, tmp_path / "bad.png", "album")
+    with pytest.raises(ValueError):
+        replace_image(tmp_path, tmp_path / "bad.png", "cover")  # type: ignore[arg-type]
+    with pytest.raises(NotADirectoryError):
+        replace_image(tmp_path / "missing", tmp_path / "bad.png", "album")
 
 
 def test_palettes_and_damaged_images(tmp_path: Path) -> None:

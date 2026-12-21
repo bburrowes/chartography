@@ -79,9 +79,13 @@ def test_summary() -> None:
 
 
 def test_summary_of_drums_and_empty_tracks() -> None:
+    # Every pad is a note, as in Clone Hero, but the density counts each hit once.
     pads = ((DrumPad.KICK, 0, DrumFlag.NONE), (DrumPad.RED, 0, DrumFlag.GHOST))
-    drums = Track(TrackKey(Instrument.DRUMS, Difficulty.EXPERT), [DrumNote(0, pads)])
-    assert summarize(drums, TEMPO) == TrackStats(notes=1, chords=1, peak_nps=1.0)
+    double = ((DrumPad.KICK, 0, DrumFlag.DOUBLE_KICK),)
+    notes = [DrumNote(0, pads), DrumNote(96, double)]
+    drums = Track(TrackKey(Instrument.DRUMS, Difficulty.EXPERT), notes)
+    stats = TrackStats(notes=3, chords=1, duration_seconds=0.25, average_nps=8.0, peak_nps=2.0)
+    assert summarize(drums, TEMPO) == stats
     assert summarize(guitar(), TEMPO) == TrackStats()
 
 

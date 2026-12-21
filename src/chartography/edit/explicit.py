@@ -22,6 +22,7 @@ def mark_explicit(
     extra: Iterable[str] = (),
     mark_clean: bool = False,
     overwrite: bool = False,
+    create: bool = False,
 ) -> FileEdit | None:
     """Plan setting ``explicit_lyrics`` from the lyrics of a song.
 
@@ -37,13 +38,15 @@ def mark_explicit(
             lyrics without any of those words.
         overwrite: Replace a value that is already there. By default, songs that
             have one are left alone.
+        create: Make a ``song.ini`` if there is none, as in ``edit_ini``.
 
     Returns:
         The planned change, or ``None`` if there is nothing to change. Its
         ``changes`` include the words that were found.
 
     Raises:
-        FileNotFoundError: If there is no chart or no ``song.ini``.
+        FileNotFoundError: If there is no chart, or no ``song.ini`` and
+            ``create`` is ``False``.
         ChartError: If the chart or ``song.ini`` is too damaged, or the list of
             slurs could not be downloaded.
 
@@ -58,7 +61,7 @@ def mark_explicit(
     found = find_profanity(song, extra=extra)
     if not found and not (mark_clean and words(song)):
         return None
-    edit = edit_ini(folder, {_KEY: bool(found)})
+    edit = edit_ini(folder, {_KEY: bool(found)}, create=create)
     if not edit.changed:
         return None
     unique = ", ".join(dict.fromkeys(word.text.lower() for word in found))

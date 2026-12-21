@@ -11,6 +11,7 @@ from typing import Final
 from chartography.edit._text import check_single_line, read_text, split_ending
 from chartography.edit.files import FileEdit
 from chartography.errors import ChartError
+from chartography.io import load_metadata
 
 _LINE: Final = re.compile(r"(\s*([A-Za-z][\w ./-]*?)\s*=\s*)(.*?)(\s*)")
 _KEY: Final = re.compile(r"[A-Za-z][\w./-]*")
@@ -20,7 +21,10 @@ _SAME: Final = {"1": "true", "0": "false"}
 
 
 def edit_ini(
-    path: str | PathLike[str], changes: Mapping[str, str | int | float | None]
+    path: str | PathLike[str],
+    changes: Mapping[str, str | int | float | None],
+    *,
+    create: bool = False,
 ) -> FileEdit:
     """Plan changes to the values in a ``song.ini`` file.
 
@@ -33,13 +37,18 @@ def edit_ini(
         changes: New value for each key. Use ``True`` and ``False`` for settings
             that are on or off, and ``None`` to remove a key. Upper and lower
             case are the same in keys.
+        create: Make a ``song.ini`` if there is none. It starts with the name,
+            artist, album, genre, year, charter, length, preview start and
+            delay from the chart, then gets the changes. A ``.mid`` chart has
+            none of these, so only the changes go in. The new file is UTF-8.
 
     Returns:
-        The planned change. Call ``save`` on it to write it.
+        The planned change. Call ``save`` on it to write it. Its ``creates`` is
+        ``True`` if it makes a new file.
 
     Raises:
-        FileNotFoundError: If there is no ``song.ini``. One is not created,
-            because it would need all of the song's information.
+        FileNotFoundError: If there is no ``song.ini`` and ``create`` is
+            ``False``, or there is no chart to create one from.
         ChartError: If the file has no ``[song]`` section, or cannot be edited
             without damaging it.
         ValueError: If a key or value could not be read back.
@@ -53,6 +62,11 @@ def edit_ini(
         >>> for result in edit(scan("My pack"), set_icon):  # doctest: +SKIP
         ...     for change in result.value or []:
         ...         change.save()
+
+        Make the file for a song that has none:
+
+        >>> edit_ini("My pack/Example", {"icon": "mypack"}, create=True).creates  # doctest: +SKIP
+        True
     """
     wanted: dict[str, str | None] = {}
     for key, value in changes.items():
@@ -60,12 +74,20 @@ def edit_ini(
             raise ValueError(f"not a usable key: {key!r}")
         wanted[key.lower()] = None if value is None else str(value).strip()
         check_single_line(wanted[key.lower()] or "", key)
-    path = _find_ini(Path(path))
-    before = path.read_bytes()
-    text = read_text(before)
+    path = _find_ini(Path(path), create)
+    before: bytes | None
+    notes = []
+    if path.exists():
+        before = path.read_bytes()
+        text = read_text(before)
+    elif create:
+        before = None
+        text = read_text(_new_ini(path.parent))
+        notes.append("song.ini: created from the chart")
+    else:
+        raise FileNotFoundError(f"no such file: {path}")
     start, end = _song_section(text.lines, path)
 
-    notes = []
     seen = set()
     section = []
     for line in text.lines[start:end]:
@@ -94,21 +116,45 @@ def edit_ini(
             section.insert(position, f"{key} = {new}{text.newline}")
             position += 1
             notes.append(f"{key}: added as {new!r}")
-    if not notes:
+    if not notes and before is not None:
         return FileEdit(path, before, before)
     text.lines[start:end] = section
     return FileEdit(path, before, text.encode(), tuple(notes))
 
 
-def _find_ini(path: Path) -> Path:
+def _find_ini(path: Path, create: bool) -> Path:
     if path.is_dir():
         found = next((item for item in path.iterdir() if item.name.lower() == "song.ini"), None)
         if found is None:
+            if create:
+                return path / "song.ini"
             raise FileNotFoundError(f"no song.ini in {path}")
         return found
     if path.suffix.lower() != ".ini":
         raise ValueError(f"not a song folder or .ini file: {path}")
     return path
+
+
+def _new_ini(folder: Path) -> bytes:
+    """Start a ``song.ini`` with what the chart says about the song."""
+    metadata = load_metadata(folder)
+    values: dict[str, object] = {
+        "name": metadata.name,
+        "artist": metadata.artist,
+        "album": metadata.album,
+        "genre": metadata.genre,
+        "year": metadata.year,
+        "charter": metadata.charter,
+        "song_length": metadata.length_ms,
+        "preview_start_time": metadata.preview_start_ms,
+        "delay": metadata.delay_ms or None,
+    }
+    lines = ["[song]"]
+    for key, value in values.items():
+        text = "" if value is None else str(value).strip()
+        if text and len(text.splitlines()) == 1:
+            lines.append(f"{key} = {text}")
+    return "".join(line + "\r\n" for line in lines).encode()
 
 
 def _song_section(lines: list[str], path: Path) -> tuple[int, int]:

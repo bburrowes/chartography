@@ -1,4 +1,4 @@
-"""Standardising charts before release: ``song.ini``, ``.chart`` files and images.
+"""Standardising charts before release: ``song.ini``, chart files and images.
 
 This is for charters preparing their own songs. Do not use it on charts that are
 already released. Games identify a song by its notes, tempo, star power and song
@@ -26,12 +26,17 @@ from chartography.edit.explicit import mark_explicit
 from chartography.edit.files import FileEdit
 from chartography.edit.images import resize_image, resize_images
 from chartography.edit.ini import edit_ini
+from chartography.edit.midi import MidiEvent, MidiNote, MidiText, edit_midi
 
 __all__ = [
     "ChartEvent",
     "FileEdit",
+    "MidiEvent",
+    "MidiNote",
+    "MidiText",
     "edit_chart",
     "edit_ini",
+    "edit_midi",
     "mark_explicit",
     "resize_image",
     "resize_images",

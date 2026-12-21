@@ -83,7 +83,7 @@ def edit_chart(
     """Plan changes to the events in a ``.chart`` file.
 
     Every line that is not changed stays exactly as it is, including events that
-    chartography does not know. MIDI charts cannot be edited.
+    chartography does not know. For ``.mid`` charts, use ``edit_midi``.
 
     Args:
         path: Song folder or ``.chart`` file.
@@ -113,7 +113,7 @@ def edit_chart(
     """
     path, _ = _find(Path(path))
     if path.suffix.lower() != ".chart":
-        raise ValueError(f"only .chart files can be edited: {path}")
+        raise ValueError(f"not a .chart file, so use edit_midi: {path}")
     before = path.read_bytes()
     text = read_text(before)
     new: dict[str, list[ChartEvent]] = {}

@@ -175,7 +175,7 @@ def test_changes_that_would_break_the_chart_are_refused(song: Path) -> None:
     with pytest.raises(ValueError, match="cannot move"):
         edit_chart(song, lambda event: ChartEvent("Events", event.tick, event.kind, event.value))
     (song / "notes.mid").write_bytes(b"")
-    with pytest.raises(ValueError, match=r"only \.chart"):
+    with pytest.raises(ValueError, match="use edit_midi"):
         edit_chart(song)
 
 

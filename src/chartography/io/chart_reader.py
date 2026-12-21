@@ -85,9 +85,7 @@ def read_chart(
     """
     problems = Problems()
     sections = _split_sections(decode_text(data), problems)
-    if "Song" not in sections:
-        raise ChartParseError("not a .chart file: there is no [Song] section")
-    header = {key: _unquote(value) for key, value in sections["Song"]}
+    header = _header(sections)
     metadata = _merge_metadata(header, metadata)
 
     song_extras: list[RawEvent] = []
@@ -124,6 +122,33 @@ def read_chart(
             )
     song.diagnostics += problems.diagnostics()
     return song
+
+
+def read_chart_metadata(data: bytes, metadata: Metadata | None = None) -> Metadata:
+    r"""Read only the ``[Song]`` section of a ``.chart`` file.
+
+    Args:
+        data: Contents of the file, at least to the end of that section.
+        metadata: Metadata from ``song.ini``, which takes priority.
+
+    Returns:
+        The combined metadata.
+
+    Raises:
+        ChartParseError: If there is no ``[Song]`` section.
+
+    Example:
+        >>> read_chart_metadata(b'[Song]\n{\nName = "Example"\n}').name
+        'Example'
+    """
+    return _merge_metadata(_header(_split_sections(decode_text(data), Problems())), metadata)
+
+
+def _header(sections: Mapping[str, _Lines]) -> dict[str, str]:
+    """Get the values in the ``[Song]`` section."""
+    if "Song" not in sections:
+        raise ChartParseError("not a .chart file: there is no [Song] section")
+    return {key: _unquote(value) for key, value in sections["Song"]}
 
 
 def _split_sections(text: str, problems: Problems) -> dict[str, _Lines]:

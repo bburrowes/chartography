@@ -5,8 +5,8 @@ Load, analyse and draw rhythm game charts for Clone Hero and YARG.
 > **Status: early.** Loading `.chart` and `.mid` files with their `song.ini`
 > works, and so does converting between ticks, seconds and measures. Scores, star
 > cutoffs, star power paths, average multipliers, note statistics and drawing work
-> for drums and fretted instruments. Library scanning and validation are declared
-> and documented, but raise `NotImplementedError`.
+> for drums and fretted instruments. So does working through a whole library.
+> Validation is declared and documented, but raises `NotImplementedError`.
 
 ## Setup
 
@@ -36,6 +36,28 @@ path = starpower.optimize(track, song.tempo_map)
 for number, page in enumerate(render_path(track, song.tempo_map, path, song=song), start=1):
     page.save(f"path-{number}.png")
 ```
+
+### A whole library
+
+```python
+import chartography as cg
+from chartography.analysis.starpower import average_multiplier
+
+DRUMS = cg.TrackKey(cg.Instrument.DRUMS, cg.Difficulty.EXPERT)
+
+
+def drum_multiplier(song):
+    return average_multiplier(song.tracks[DRUMS], song.tempo_map).average
+
+
+if __name__ == "__main__":  # Needed, because measure() starts other processes.
+    songs = cg.library.scan("D:/Songs")
+    results = [r for r in cg.library.measure(songs, drum_multiplier, tracks=[DRUMS]) if r.value]
+    for result in sorted(results, key=lambda r: r.value, reverse=True)[:10]:
+        print(f"{result.value:.3f}", result.entry.metadata.name)
+```
+
+Songs without that track give a result with `error` set.
 
 ## How it fits together
 

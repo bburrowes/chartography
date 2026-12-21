@@ -14,7 +14,6 @@ from chartography import (
     TempoMap,
     Track,
     TrackKey,
-    library,
     viz,
 )
 from chartography.analysis import validation
@@ -30,7 +29,6 @@ SONG = Song(Metadata(), TEMPO, tracks={TRACK.key: TRACK})
 
 # Remove a line when its function is implemented, and test the behaviour instead.
 STUBS: dict[str, Callable[[], object]] = {
-    "scan": lambda: library.scan("songs"),
     "validate": lambda: validation.validate(SONG),
 }
 

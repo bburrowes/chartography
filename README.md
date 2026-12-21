@@ -5,8 +5,8 @@ Load, analyse and draw rhythm game charts for Clone Hero and YARG.
 > **Status: early.** Loading `.chart` and `.mid` files with their `song.ini`
 > works, and so does converting between ticks, seconds and measures. Scores, star
 > cutoffs, star power paths, average multipliers, note statistics and drawing work
-> for drums and fretted instruments. So do checking charts for mistakes and working
-> through a whole library. Vocals are loaded, but not scored or drawn.
+> for drums and fretted instruments. So do checking charts for mistakes, working
+> through a whole library, and standardising packs before release. Vocals are loaded, but not scored or drawn.
 
 ## Setup
 
@@ -72,6 +72,41 @@ This checks the chart, `song.ini`, audio names, album art, video and background 
 `library.check()` does the same for many songs. To check only a loaded chart, use
 `chartography.analysis.validation.validate(song)`.
 
+### Standardising a pack before release
+
+For charters preparing their own songs. **Do not edit charts that are already released:**
+games would treat the edited copy as a different song, with its own leaderboard.
+
+```python
+from functools import partial
+
+import chartography as cg
+from chartography.edit import edit_ini, mark_explicit, resize_images
+
+if __name__ == "__main__":
+    for step in (
+        partial(edit_ini, changes={"icon": "mypack", "charter": "Me"}),
+        partial(mark_explicit, mark_clean=True),
+        resize_images,
+    ):
+        for result in cg.library.edit(cg.library.scan("My pack"), step):
+            if result.error:
+                print(result.entry.path, result.error)
+            for change in result.value or []:
+                print(change)
+                change.save(backup="My pack backup")
+```
+
+Leave out the `save` line to only see what would change. Lines that are not changed stay
+exactly as they are.
+
+- `edit_ini` sets, adds or removes any value in `song.ini`.
+- `edit_chart` changes, adds or removes events in a `.chart` file. MIDI charts cannot be edited.
+- `resize_image` and `resize_images` fix album art and backgrounds, by cropping, padding or
+  stretching.
+- `mark_explicit` sets `explicit_lyrics` when the lyrics have strong profanity or slurs. The
+  list of slurs is downloaded on first use and is not part of this package.
+
 ## How it fits together
 
 ```
@@ -83,6 +118,7 @@ file -> chartography.io -> Song -> chartography.analysis / chartography.viz
 - `analysis`: HOPO resolution, stats, scoring, star power and validation.
 - `viz`: highway, star power path and density images.
 - `library`: scanning folders of songs.
+- `edit`: planning and saving changes to song files.
 
 Data that applies to the whole song is on `Song`, data for one instrument and
 difficulty is on `Track`, and flags for one note are on the note.
@@ -111,5 +147,7 @@ separated by `;` on Windows or `:` elsewhere. A fixed sample is used unless
   `validate_folder()` are ports of its checks, and the chart readers follow its rules, which match Clone Hero's.
 - [GuitarGame_ChartFormats](https://github.com/TheNathannator/GuitarGame_ChartFormats) by
   TheNathannator, for documenting the file formats.
+- [profanity-list](https://github.com/dsojevic/profanity-list) by David Sojevic (MIT licence),
+  for the list of slurs that `mark_explicit` downloads.
 - [CHOpt](https://github.com/GenericMadScientist/CHOpt) by GenericMadScientist, for showing
   how Clone Hero scores and star power work. No code is copied from it.

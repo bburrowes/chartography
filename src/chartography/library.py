@@ -1,8 +1,8 @@
 """Working with folders that contain many songs.
 
 ``scan`` finds songs and reads their titles and settings, which is fast.
-``measure`` also loads each chart and calculates something from it, and ``check``
-looks for mistakes.
+``measure`` also loads each chart and calculates something from it, ``check`` looks
+for mistakes, and ``edit`` plans changes to charts before they are released.
 """
 
 from __future__ import annotations
@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Generic, TypeVar
 
 from chartography.analysis.files import validate_folder
+from chartography.edit.files import FileEdit
 from chartography.errors import ChartError, Diagnostic
 from chartography.io import choose_chart, load, load_metadata
 from chartography.model import Metadata, Song, TrackKey
@@ -191,6 +192,70 @@ def check(
 def _check_entry(entry: SongEntry) -> Measurement[list[Diagnostic]]:
     try:
         return Measurement(entry, validate_folder(entry.path.parent))
+    except Exception as error:  # One bad song must not stop the others.
+        return Measurement(entry, error=_as_chart_error(error))
+
+
+def edit(
+    entries: Iterable[SongEntry],
+    function: Callable[[Path], FileEdit | Iterable[FileEdit] | None],
+    *,
+    workers: int | None = None,
+) -> Iterator[Measurement[list[FileEdit]]]:
+    """Plan changes to every song in a pack. Nothing is written until it is saved.
+
+    Meant for charters preparing a release. See ``chartography.edit`` for why
+    released charts should not be edited.
+
+    Like ``measure``, this uses several processes, so the function must be
+    defined at the top level of a file, and a script must call this under
+    ``if __name__ == "__main__":``.
+
+    A song that cannot be edited gives a result with ``error`` set, and editing
+    goes on.
+
+    Args:
+        entries: Songs to edit, usually from ``scan``.
+        function: Takes a song folder and returns what to change. This can be
+            one of the functions in ``chartography.edit``, such as
+            ``mark_explicit`` or ``resize_images``, or your own. It can only
+            change each file once, so use one call to ``edit_ini`` with all the
+            values, or save one set of changes before planning the next.
+        workers: Number of processes. Uses up to four by default.
+
+    Returns:
+        An iterator with one result for each entry, in the same order. The value
+        lists the files that would change, and is empty if there are none.
+
+    Raises:
+        ValueError: If ``workers`` is not positive.
+
+    Example:
+        >>> from chartography.edit import mark_explicit
+        >>> for result in edit(scan("My pack"), mark_explicit):  # doctest: +SKIP
+        ...     if result.error:
+        ...         print(result.entry.path, result.error)
+        ...     for change in result.value or []:
+        ...         print(change)
+        ...         change.save(backup="Backup")
+    """
+    if workers is None:
+        workers = min(os.cpu_count() or 1, 4)
+    _check_workers(workers)
+    plan = partial(_edit_entry, function)
+    return _run_in_order(ProcessPoolExecutor(workers), plan, entries, workers)
+
+
+def _edit_entry(
+    function: Callable[[Path], FileEdit | Iterable[FileEdit] | None], entry: SongEntry
+) -> Measurement[list[FileEdit]]:
+    try:
+        planned = function(entry.path.parent)
+        edits = [planned] if isinstance(planned, FileEdit) else list(planned or ())
+        edits = [item for item in edits if item.changed]
+        if len({item.path for item in edits}) < len(edits):
+            raise ChartError("the function changes the same file more than once")
+        return Measurement(entry, edits)
     except Exception as error:  # One bad song must not stop the others.
         return Measurement(entry, error=_as_chart_error(error))
 

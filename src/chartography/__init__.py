@@ -2,7 +2,8 @@
 
 Start with ``load``, which returns a ``Song``. Then pass its tracks to the
 functions in ``chartography.analysis`` and ``chartography.viz``, or use
-``chartography.library`` to work through a whole folder of songs.
+``chartography.library`` to work through a whole folder of songs. Charters can
+standardise a pack before release with ``chartography.edit``.
 
 Example:
     >>> import chartography as cg
@@ -11,7 +12,7 @@ Example:
     >>> track = song.tracks[key]  # doctest: +SKIP
 """
 
-from chartography import analysis, errors, io, library, model, viz
+from chartography import analysis, edit, errors, io, library, model, viz
 from chartography.analysis.rules import CLONE_HERO, YARG, ScoringRules
 from chartography.errors import ChartError, ChartParseError, Diagnostic, Severity
 from chartography.io import load
@@ -32,6 +33,7 @@ __all__ = [
     "Track",
     "TrackKey",
     "analysis",
+    "edit",
     "errors",
     "io",
     "library",

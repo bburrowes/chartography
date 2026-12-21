@@ -1,0 +1,125 @@
+"""Changing the values in ``song.ini``."""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Mapping
+from os import PathLike
+from pathlib import Path
+from typing import Final
+
+from chartography.edit._text import check_single_line, read_text, split_ending
+from chartography.edit.files import FileEdit
+from chartography.errors import ChartError
+
+_LINE: Final = re.compile(r"(\s*([A-Za-z][\w ./-]*?)\s*=\s*)(.*?)(\s*)")
+_KEY: Final = re.compile(r"[A-Za-z][\w./-]*")
+_SECTION: Final = re.compile(r"\s*\[\s*(.+?)\s*\]\s*")
+# Games read these the same way, so there is no need to rewrite one as another.
+_SAME: Final = {"1": "true", "0": "false"}
+
+
+def edit_ini(
+    path: str | PathLike[str], changes: Mapping[str, str | int | float | None]
+) -> FileEdit:
+    """Plan changes to the values in a ``song.ini`` file.
+
+    Keys can be anything, including ones that chartography does not know. A new
+    key goes at the end of the ``[song]`` section. All other lines stay exactly
+    as they are.
+
+    Args:
+        path: Song folder or ``.ini`` file.
+        changes: New value for each key. Use ``True`` and ``False`` for settings
+            that are on or off, and ``None`` to remove a key. Upper and lower
+            case are the same in keys.
+
+    Returns:
+        The planned change. Call ``save`` on it to write it.
+
+    Raises:
+        FileNotFoundError: If there is no ``song.ini``. One is not created,
+            because it would need all of the song's information.
+        ChartError: If the file has no ``[song]`` section, or cannot be edited
+            without damaging it.
+        ValueError: If a key or value could not be read back.
+
+    Example:
+        Give every song in a pack the same icon:
+
+        >>> from functools import partial
+        >>> from chartography.library import edit, scan
+        >>> set_icon = partial(edit_ini, changes={"icon": "mypack"})
+        >>> for result in edit(scan("My pack"), set_icon):  # doctest: +SKIP
+        ...     for change in result.value or []:
+        ...         change.save()
+    """
+    wanted: dict[str, str | None] = {}
+    for key, value in changes.items():
+        if not _KEY.fullmatch(key):
+            raise ValueError(f"not a usable key: {key!r}")
+        wanted[key.lower()] = None if value is None else str(value).strip()
+        check_single_line(wanted[key.lower()] or "", key)
+    path = _find_ini(Path(path))
+    before = path.read_bytes()
+    text = read_text(before)
+    start, end = _song_section(text.lines, path)
+
+    notes = []
+    seen = set()
+    section = []
+    for line in text.lines[start:end]:
+        content, ending = split_ending(line)
+        match = _LINE.fullmatch(content)
+        key = match[2].lower() if match else ""
+        if match is None or key not in wanted:
+            section.append(line)
+            continue
+        seen.add(key)
+        old, new = match[3], wanted[key]
+        if new is None:
+            notes.append(f"{key}: removed (was {old!r})")
+        elif new == old or _SAME.get(old, old).lower() == new.lower() in ("true", "false"):
+            section.append(line)
+        else:
+            space = " " if match[1].endswith("=") else ""
+            section.append(f"{match[1]}{space}{new}{match[4]}{ending}")
+            notes.append(f"{key}: {old!r} -> {new!r}")
+
+    position = len(section)
+    while position and not section[position - 1].strip():
+        position -= 1
+    for key, new in wanted.items():
+        if new is not None and key not in seen:
+            section.insert(position, f"{key} = {new}{text.newline}")
+            position += 1
+            notes.append(f"{key}: added as {new!r}")
+    if not notes:
+        return FileEdit(path, before, before)
+    text.lines[start:end] = section
+    return FileEdit(path, before, text.encode(), tuple(notes))
+
+
+def _find_ini(path: Path) -> Path:
+    if path.is_dir():
+        found = next((item for item in path.iterdir() if item.name.lower() == "song.ini"), None)
+        if found is None:
+            raise FileNotFoundError(f"no song.ini in {path}")
+        return found
+    if path.suffix.lower() != ".ini":
+        raise ValueError(f"not a song folder or .ini file: {path}")
+    return path
+
+
+def _song_section(lines: list[str], path: Path) -> tuple[int, int]:
+    """Find the first line after the ``[song]`` header, and the end of the section."""
+    start = None
+    for index, line in enumerate(lines):
+        header = _SECTION.fullmatch(line)
+        if header and start is not None:
+            return start, index
+        if header and header[1].lower() == "song":
+            start = index + 1
+    if start is None:
+        raise ChartError(f"there is no [song] section in {path}")
+    return start, len(lines)

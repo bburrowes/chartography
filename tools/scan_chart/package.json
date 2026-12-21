@@ -1,0 +1,8 @@
+{
+  "name": "chartography-scan-chart-comparison",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "scan-chart": "8.0.3"
+  }
+}

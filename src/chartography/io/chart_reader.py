@@ -9,7 +9,14 @@ from typing import Final
 
 from chartography.errors import ChartParseError, Severity
 from chartography.io import _chart_codes as codes
-from chartography.io._common import Problems, add_global_text, hopo_threshold, without_brackets
+from chartography.io._common import (
+    Problems,
+    add_global_text,
+    fix_held_lanes,
+    fix_overlaps,
+    hopo_threshold,
+    without_brackets,
+)
 from chartography.io.text import decode_text
 from chartography.model import (
     Anchor,
@@ -288,10 +295,10 @@ def _read_global_events(lines: _Lines, song: Song, problems: Problems) -> None:
 
 def _drum_kit(metadata: Metadata, sections: Mapping[str, _Lines]) -> DrumKit:
     """Work out the kit from ``song.ini``, or from the notes of all difficulties."""
-    if metadata.pro_drums:
-        return DrumKit.FOUR_LANE_PRO
     if metadata.five_lane_drums:
         return DrumKit.FIVE_LANE
+    if metadata.pro_drums:
+        return DrumKit.FOUR_LANE_PRO
     five_lane = False
     for name, key in codes.TRACK_SECTIONS.items():
         if key.instrument is not Instrument.DRUMS:
@@ -302,7 +309,7 @@ def _drum_kit(metadata: Metadata, sections: Mapping[str, _Lines]) -> DrumKit:
                 continue
             if parts[1] in ("66", "67", "68"):
                 return DrumKit.FOUR_LANE_PRO
-            five_lane |= parts[1] == "5" or parts[2] != "0"
+            five_lane |= parts[1] == "5"
     return DrumKit.FIVE_LANE if five_lane else DrumKit.FOUR_LANE
 
 
@@ -345,7 +352,7 @@ def _read_track(
     phrases = solos + _phrases(
         found, codes.DRUM_PHRASES if is_drums else codes.FRET_PHRASES, name, problems
     )
-    phrases.sort(key=lambda item: item.tick)
+    phrases = fix_overlaps(phrases, name, problems)
 
     if is_drums and kit is not None:
         return Track[DrumNote](
@@ -407,6 +414,11 @@ def _fret_notes(
                 if item[0] not in lanes and not (played and item[0] in codes.FRET_MODIFIERS)
             ]
             _keep_unused(found, tick, unused, codes.FRET_MODIFIERS, name, problems)
+    notes, overlaps = fix_held_lanes(notes)
+    for tick in overlaps:
+        problems.add(
+            "overlapping-sustain", "Lane is played while it is held", source=name, tick=tick
+        )
     return notes
 
 
@@ -429,6 +441,8 @@ def _drum_notes(found: _TrackEvents, kit: DrumKit, name: str, problems: Problems
                     if lane == code:
                         flags |= flag
                         used.add(modifier)
+                if kit is DrumKit.FIVE_LANE and lanes[code] in codes.FIVE_LANE_CYMBALS:
+                    flags |= DrumFlag.CYMBAL
                 pads.append((lanes[code], length, flags))
                 used.add(code)
         if pads:
@@ -473,29 +487,20 @@ def _solos(
     """Turn solo text events into phrases, and return the other text events."""
     solos: list[Phrase] = []
     others = []
-    by_tick: dict[int, list[str]] = defaultdict(list)
+    starts: list[int] = []
     for event in found.texts:
-        if event.text in (codes.SOLO_START, codes.SOLO_END):
-            by_tick[event.tick].append(event.text)
-        else:
+        if event.text == codes.SOLO_START:
+            starts.append(event.tick)
+        elif event.text != codes.SOLO_END:
             others.append(event)
-
-    start: int | None = None
-    for tick, texts in by_tick.items():
-        starts, ends = codes.SOLO_START in texts, codes.SOLO_END in texts
-        if start is not None and ends:
-            # Notes on the end event are in this solo, unless another starts there.
-            solos.append(Phrase(start, tick - start + (not starts), PhraseKind.SOLO))
-            start = tick if starts else None
-        elif start is None and starts and ends:
-            solos.append(Phrase(tick, 1, PhraseKind.SOLO))
-        elif start is None and starts:
-            start = tick
+        elif starts:
+            # An end belongs to the most recent start, and notes on it count.
+            start = starts.pop()
+            solos.append(Phrase(start, event.tick - start + 1, PhraseKind.SOLO))
         else:
-            problem = "Solo starts inside another solo" if starts else "Solo end has no start"
-            problems.add("unmatched-solo", problem, source=name, tick=tick)
-            others += (TextEvent(tick, text) for text in texts)
-    if start is not None:
+            problems.add("unmatched-solo", "Solo end has no start", source=name, tick=event.tick)
+            others.append(event)
+    for start in starts:
         problems.add("unmatched-solo", "Solo never ends", source=name, tick=start)
         others.append(TextEvent(start, codes.SOLO_START))
     others.sort(key=lambda item: item.tick)

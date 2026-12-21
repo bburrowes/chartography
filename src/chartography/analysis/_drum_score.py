@@ -31,7 +31,9 @@ def score_drums(
     track: Track[DrumNote], rules: ScoringRules, *, dynamics: bool, double_kick: bool
 ) -> list[ScoredChord]:
     """Score a full combo without star power, one chord at a time."""
-    pro = track.drum_kit is DrumKit.FOUR_LANE_PRO
+    pro = track.drum_kit is DrumKit.FOUR_LANE_PRO or (
+        track.drum_kit is DrumKit.FIVE_LANE and rules.five_lane_cymbals
+    )
     chords = []
     combo = 0
     for note in track.notes:

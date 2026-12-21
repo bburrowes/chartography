@@ -14,7 +14,8 @@ from itertools import accumulate
 from typing import Final
 
 from chartography.analysis.rules import ScoringRules
-from chartography.model import Fret, FretNote, GHLFret, Instrument, Track
+from chartography.model import FretNote, Instrument, Track
+from chartography.model.notes import held_lengths
 
 _BURST_BEATS: Final = 0.25
 # A short sustain is paid with its note, but has to count as coming after it.
@@ -63,7 +64,7 @@ class FretScore:
     def __init__(self, track: Track[FretNote], resolution: int, rules: ScoringRules) -> None:
         self._rules = rules
         self._resolution = resolution
-        lengths = _lane_lengths(track.notes)
+        lengths = held_lengths(track.notes)
         self.ticks = [note.tick for note in track.notes]
 
         limit = rules.max_multiplier
@@ -151,21 +152,3 @@ class FretScore:
         sustains = [sustain for group in self._sustains_at for sustain in group]
         stride = 1 + sum(sustain.total for sustain in sustains) // most
         return sorted({p for sustain in sustains for p in sustain.positions(stride)})
-
-
-def _lane_lengths(notes: list[FretNote]) -> list[list[int]]:
-    """Get the length of each lane, joining a lane that is played while still held."""
-    result = []
-    previous: dict[Fret | GHLFret, tuple[list[int], int, int]] = {}
-    for note in notes:
-        lengths = [length for _, length in note.lanes]
-        result.append(lengths)
-        for index, (lane, _) in enumerate(note.lanes):
-            if lane in previous:
-                earlier, slot, start = previous[lane]
-                overlap = start + earlier[slot] - note.tick
-                if overlap > 0:
-                    lengths[index] = max(lengths[index], overlap)
-                    earlier[slot] = note.tick - start
-            previous[lane] = (lengths, index, note.tick)
-    return result

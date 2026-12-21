@@ -102,6 +102,9 @@ FIVE_LANE_NOTES: Final = MappingProxyType(
     }
 )
 
+# On a 5-lane kit, these lanes are always cymbals.
+FIVE_LANE_CYMBALS: Final = frozenset({DrumPad.YELLOW, DrumPad.ORANGE})
+
 DOUBLE_KICK_NOTE: Final = 32
 
 # Modifier number -> (note number it applies to, flag). Notes are toms unless

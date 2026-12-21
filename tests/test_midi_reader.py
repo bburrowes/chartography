@@ -142,8 +142,8 @@ def test_repeated_notes_end_in_order() -> None:
 
 
 def test_unfinished_note_is_reported() -> None:
-    song = read("PART GUITAR", (0, b"\x90\x60\x64"), text(960, "x"))
-    assert song.tracks[GUITAR].notes[0].lanes == ((Fret.GREEN, 960),)
+    song = read("PART GUITAR", (0, b"\x90\x60\x64"), note(0, 97), text(960, "x"))
+    assert song.tracks[GUITAR].notes[0].lanes == ((Fret.RED, 0),)
     assert [item.code for item in song.diagnostics] == ["unfinished-note"]
 
 
@@ -180,7 +180,7 @@ def test_forcing_and_tap_markers() -> None:
     ]
 
 
-def test_sysex_taps_include_their_end_but_opens_do_not() -> None:
+def test_sysex_modifiers_do_not_cover_their_end() -> None:
     events = [event for tick in (0, 480) for event in note(tick, 97) + note(tick, 85)]
     song = read(
         "PART GUITAR",
@@ -192,9 +192,23 @@ def test_sysex_taps_include_their_end_but_opens_do_not() -> None:
     )
     expert = song.tracks[GUITAR].notes
     hard = song.tracks[TrackKey(Instrument.GUITAR, Difficulty.HARD)].notes
-    assert [n.flags for n in expert + hard] == [NoteFlag.TAP] * 4
+    assert [n.flags for n in expert + hard] == [NoteFlag.TAP, NoteFlag.NONE] * 2
     assert [n.lanes[0][0] for n in expert] == [Fret.OPEN, Fret.RED]
     assert [n.lanes[0][0] for n in hard] == [Fret.RED, Fret.RED]
+
+
+def test_sysex_modifiers_that_touch() -> None:
+    # The second one starts just before the first one ends.
+    track = guitar(
+        note(0, 96),
+        note(480, 96),
+        note(960, 96),
+        sysex(0, 3, 1, True),
+        sysex(480, 3, 1, True),
+        sysex(480, 3, 1, False),
+        sysex(959, 3, 1, False),
+    )
+    assert [n.lanes[0][0] for n in track.notes] == [Fret.OPEN, Fret.OPEN, Fret.GREEN]
 
 
 def test_enhanced_opens_must_be_turned_on() -> None:
@@ -219,28 +233,41 @@ def test_six_fret_lanes() -> None:
 @pytest.mark.parametrize(
     ("star_power", "setting", "expected"),
     [
-        (True, None, ([(480, 960)], [(0, 480)])),
-        (False, None, ([(0, 480)], [])),
-        (False, 116, ([], [(0, 480)])),
-        (True, 103, ([(0, 480)], [])),
+        (True, None, ([(480, 960)], [(0, 480), (960, 1440)])),
+        (False, None, ([(0, 480), (960, 1440)], [])),
+        (False, 116, ([], [(0, 480), (960, 1440)])),
+        (True, 103, ([(0, 480), (960, 1440)], [])),
     ],
 )
 def test_solo_marker_can_mean_star_power(
     star_power: bool, setting: int | None, expected: tuple[list[Any], list[Any]]
 ) -> None:
-    events = [note(0, 96), note(0, 103, 480), note(480, 116, 480) if star_power else []]
+    events = [note(0, 96), note(0, 103, 480), note(960, 103, 480)]
+    events += [note(480, 116, 480)] if star_power else []
     track = guitar(*events, ini=Metadata(multiplier_note=setting))
     assert (spans(track, PhraseKind.STAR_POWER), spans(track, PhraseKind.SOLO)) == expected
 
 
+def test_a_single_solo_is_never_star_power() -> None:
+    track = guitar(note(0, 96), note(0, 103, 480))
+    assert spans(track, PhraseKind.SOLO) == [(0, 480)]
+
+
 def test_phrases_are_copied_to_every_difficulty_but_lanes_are_not() -> None:
     notes = [event for pitch in (60, 72, 84, 96) for event in note(0, pitch)]
-    song = read("PART GUITAR", notes, note(0, 116), note(0, 126), note(480, 126, velocity=45))
+    song = read(
+        "PART GUITAR",
+        notes,
+        note(0, 116),
+        note(0, 126),
+        note(480, 126, velocity=45),
+        note(960, 126, velocity=25),
+    )
     lanes = {}
     for key, track in song.tracks.items():
         assert spans(track, PhraseKind.STAR_POWER) == [(0, 10)]
         lanes[key.difficulty.name] = [tick for tick, _ in spans(track, PhraseKind.TREMOLO)]
-    assert lanes == {"EASY": [], "MEDIUM": [], "HARD": [480], "EXPERT": [0, 480]}
+    assert lanes == {"EASY": [960], "MEDIUM": [960], "HARD": [480, 960], "EXPERT": [0, 480, 960]}
 
 
 # --- Drums
@@ -268,7 +295,7 @@ def test_dynamics_must_be_turned_on() -> None:
     [
         ([note(0, 97)], Metadata(), DrumKit.FOUR_LANE),
         ([note(0, 101)], Metadata(), DrumKit.FIVE_LANE),
-        ([note(0, 97, 480)], Metadata(), DrumKit.FIVE_LANE),
+        ([note(0, 97, 480)], Metadata(), DrumKit.FOUR_LANE),
         ([note(0, 97), note(0, 110)], Metadata(five_lane_drums=True), DrumKit.FIVE_LANE),
         ([note(0, 97)], Metadata(pro_drums=True), DrumKit.FOUR_LANE_PRO),
     ],
@@ -281,12 +308,15 @@ def test_fifth_lane_depends_on_the_kit() -> None:
     hits = [note(0, 100), note(0, 101)]
     assert [pad for pad, _, _ in drums(*hits).notes[0].pads] == [DrumPad.ORANGE, DrumPad.GREEN]
     four = drums(*hits, ini=Metadata(pro_drums=True))
-    assert [pad for pad, _, _ in four.notes[0].pads] == [DrumPad.GREEN, DrumPad.BLUE]
+    assert [(pad, flags) for pad, _, flags in four.notes[0].pads] == [
+        (DrumPad.GREEN, DrumFlag.CYMBAL),
+        (DrumPad.BLUE, DrumFlag.NONE),  # The fifth lane is always a tom.
+    ]
 
 
-def test_flams_do_not_apply_to_kicks() -> None:
+def test_flams_apply_to_the_whole_chord() -> None:
     pads = drums(note(0, 96), note(0, 97), note(0, 109)).notes[0].pads
-    assert [flags for _, _, flags in pads] == [DrumFlag.NONE, DrumFlag.FLAM]
+    assert [flags for _, _, flags in pads] == [DrumFlag.FLAM, DrumFlag.FLAM]
 
 
 def test_fills_become_big_rock_endings_after_a_coda() -> None:

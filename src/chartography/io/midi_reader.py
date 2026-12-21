@@ -10,7 +10,14 @@ from typing import TypeVar
 
 from chartography.errors import Severity
 from chartography.io import _midi_codes as codes
-from chartography.io._common import Problems, add_global_text, hopo_threshold, without_brackets
+from chartography.io._common import (
+    Problems,
+    add_global_text,
+    fix_held_lanes,
+    fix_overlaps,
+    hopo_threshold,
+    without_brackets,
+)
 from chartography.io._midi_file import MidiFile, MidiNote, MidiTrack, parse_midi
 from chartography.model import (
     Difficulty,
@@ -278,11 +285,9 @@ def _lane_phrases(
     """Roll, tremolo and trill lanes, which do not apply to every difficulty."""
     phrases = []
     for pitch, kind in kinds.items():
-        notes = part.take(pitch)
-        if difficulty is Difficulty.HARD:
-            notes = [note for note in notes if note.velocity in codes.HARD_LANE_VELOCITIES]
-        if difficulty >= Difficulty.HARD:
-            phrases += _phrases(notes, kind)
+        velocities = codes.LANE_VELOCITIES[difficulty]
+        notes = [note for note in part.take(pitch) if note.velocity in velocities]
+        phrases += _phrases(notes, kind)
     return phrases
 
 
@@ -297,20 +302,21 @@ def _fills(part: _Part, coda_tick: int | None) -> tuple[list[MidiNote], list[Mid
 # --- Fretted instruments
 
 
-def _sysex_spans(part: _Part, modifier: int, difficulty: Difficulty, *, extend: int) -> _Spans:
+def _sysex_spans(part: _Part, modifier: int, difficulty: Difficulty) -> _Spans:
     """Spans of a Phase Shift modifier that apply to a difficulty."""
     spans = []
-    starts: dict[int, int] = {}
+    starts: list[int] = []
     for tick, content in part.sysex:
         if content[:3] != codes.SYSEX_HEADER or len(content) < 7:
             continue
         _, target, kind, value = content[3:7]
         if kind != modifier or target not in (difficulty, codes.SYSEX_ALL_DIFFICULTIES):
             continue
-        if value:
-            starts.setdefault(target, tick)
-        elif target in starts:
-            spans.append((starts.pop(target), tick + extend))
+        if value == 1:
+            starts.append(tick)
+        elif starts:
+            # An end belongs to the most recent start.
+            spans.append((starts.pop(), tick))
     return _Spans(spans)
 
 
@@ -326,8 +332,16 @@ def _read_frets(
     solos = part.take(codes.SOLO_PITCH)
     star_power = part.take(codes.STAR_POWER_PITCH)
     setting = settings.metadata.multiplier_note
-    if not six_fret and (setting == codes.SOLO_PITCH or (setting is None and not star_power)):
+    old_style = setting is None and not star_power and len(solos) > 1
+    if setting == codes.SOLO_PITCH or old_style:
         # Guitar Hero 1 and 2 charts mark star power where solos are now.
+        for note in star_power:
+            problems.add(
+                "bad-star-power",
+                "Star power is ignored because of the multiplier_note setting",
+                source=part.name,
+                tick=note.tick,
+            )
         solos, star_power = [], solos
     _, endings = _fills(part, settings.coda_tick)
     shared = [
@@ -344,7 +358,7 @@ def _read_frets(
     for key in keys:
         base = codes.DIFFICULTY_BASES[key.difficulty]
         chords: dict[int, dict[Fret | GHLFret, int]] = defaultdict(dict)
-        opens = _sysex_spans(part, codes.SYSEX_OPEN, key.difficulty, extend=0)
+        opens = _sysex_spans(part, codes.SYSEX_OPEN, key.difficulty)
         for offset, lane in lanes.items():
             for note in part.take(base + offset):
                 played = open_lane if note.tick in opens else lane
@@ -352,21 +366,22 @@ def _read_frets(
                 chords[note.tick][played] = length
         if not chords:
             continue
-        # The last tick of this modifier counts, unlike all the others.
-        taps = _sysex_spans(part, codes.SYSEX_TAP, key.difficulty, extend=1)
+        taps = _sysex_spans(part, codes.SYSEX_TAP, key.difficulty)
         forced = [
             (part.spans(base + offset), flag)
             for offset, flag in codes.FRET_MODIFIER_OFFSETS.items()
         ]
-        notes = []
+        notes: list[FretNote] = []
         for tick, chord in sorted(chords.items()):
             flags = NoteFlag.TAP if tick in taps or tick in tap_marker else NoteFlag.NONE
             for spans, flag in forced:
                 if tick in spans:
                     flags |= flag
             notes.append(FretNote(tick, tuple(chord.items()), flags))
+        # Normal in MIDI, where one note often ends just after the next starts.
+        notes, _ = fix_held_lanes(notes)
         phrases = shared + _lane_phrases(part, codes.FRET_LANE_PITCHES, key.difficulty)
-        phrases.sort(key=lambda item: item.tick)
+        phrases = fix_overlaps(phrases, part.name, problems)
         yield Track(
             key,
             notes,
@@ -382,15 +397,13 @@ def _read_frets(
 
 def _drum_kit(part: _Part, settings: _Settings) -> DrumKit:
     """Work out the kit from ``song.ini``, or from the notes of all difficulties."""
-    if settings.metadata.pro_drums:
-        return DrumKit.FOUR_LANE_PRO
     if settings.metadata.five_lane_drums:
         return DrumKit.FIVE_LANE
+    if settings.metadata.pro_drums:
+        return DrumKit.FOUR_LANE_PRO
     if any(pitch in part.notes for pitch in codes.TOM_MARKERS):
         return DrumKit.FOUR_LANE_PRO
-    pitches = [base + lane for base in codes.DIFFICULTY_BASES.values() for lane in range(6)]
-    fifth_lane = any(base + 5 in part.notes for base in codes.DIFFICULTY_BASES.values())
-    if fifth_lane or any(settings.sustain(n) for p in pitches for n in part.notes.get(p, [])):
+    if any(base + 5 in part.notes for base in codes.DIFFICULTY_BASES.values()):
         return DrumKit.FIVE_LANE
     return DrumKit.FOUR_LANE
 
@@ -416,11 +429,13 @@ def _read_drums(
         flags = DrumFlag.NONE
         if kit is DrumKit.FOUR_LANE_PRO and pad in toms and note.tick not in toms[pad]:
             flags |= DrumFlag.CYMBAL
+        if kit is DrumKit.FIVE_LANE and pad in codes.FIVE_LANE_CYMBALS:
+            flags |= DrumFlag.CYMBAL
         if dynamics and note.velocity == codes.GHOST_VELOCITY:
             flags |= DrumFlag.GHOST
         if dynamics and note.velocity == codes.ACCENT_VELOCITY:
             flags |= DrumFlag.ACCENT
-        if pad is not DrumPad.KICK and note.tick in flams:
+        if note.tick in flams:
             flags |= DrumFlag.FLAM
         return flags
 
@@ -440,7 +455,9 @@ def _read_drums(
                 here = hits[note.tick]
                 free = [p for p in (DrumPad.GREEN, DrumPad.BLUE) if (p, False) not in here]
                 if free:
-                    here[free[0], False] = (settings.sustain(note), flags_for(note, free[0]))
+                    # The fifth lane is a tom, whatever the markers say.
+                    flags = flags_for(note, free[0]) & ~DrumFlag.CYMBAL
+                    here[free[0], False] = (settings.sustain(note), flags)
                 problems.add(
                     "five-lane-note",
                     "5-lane note on a 4-lane kit was " + ("moved" if free else "dropped"),
@@ -456,7 +473,7 @@ def _read_drums(
         ]
         if notes:
             phrases = shared + _lane_phrases(part, codes.DRUM_LANE_PITCHES, key.difficulty)
-            phrases.sort(key=lambda item: item.tick)
+            phrases = fix_overlaps(phrases, part.name, problems)
             yield Track(key, notes, phrases, list(part.texts), drum_kit=kit)
 
 

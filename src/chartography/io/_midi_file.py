@@ -8,7 +8,7 @@ store the wrong length for a track.
 from __future__ import annotations
 
 import struct
-from collections import defaultdict, deque
+from collections import defaultdict
 from dataclasses import dataclass, field
 
 from chartography.errors import ChartParseError, Severity
@@ -93,13 +93,13 @@ def _parse_track(
     """Parse events until the end of the track, and return where that was."""
     track = MidiTrack()
     # Tick and velocity of notes that have started, by channel and pitch.
-    open_notes: dict[tuple[int, int], deque[tuple[int, int]]] = defaultdict(deque)
+    open_notes: dict[tuple[int, int], list[tuple[int, int]]] = defaultdict(list)
     tick = status = 0
 
     def close(channel: int, pitch: int) -> None:
-        # The oldest note ends first, since a repeated note can start on the
-        # same tick just before the previous one ends.
-        start, velocity = open_notes[channel, pitch].popleft()
+        # Clone Hero ends the most recent note first. Where a note starts just
+        # before the last one ends, the readers sort out the overlap.
+        start, velocity = open_notes[channel, pitch].pop()
         track.notes.append(MidiNote(start, tick - start, pitch, velocity, channel))
 
     try:
@@ -150,10 +150,11 @@ def _parse_track(
         )
         position = end
 
-    for (channel, pitch), waiting in open_notes.items():
-        while waiting:
-            problems.add("unfinished-note", "Note never ends", source=source, tick=waiting[0][0])
-            close(channel, pitch)
+    for waiting in open_notes.values():
+        for start, _ in waiting:
+            problems.add(
+                "unfinished-note", "Note never ends, so it is left out", source=source, tick=start
+            )
     track.notes.sort(key=lambda note: (note.tick, note.pitch))
     return track, position
 

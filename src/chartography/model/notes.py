@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass
 
 from chartography.model.enums import DrumFlag, DrumPad, Fret, GHLFret, NoteFlag
@@ -83,3 +84,38 @@ class VocalNote:
     length: int
     pitch: int | None
     lyric: str
+
+
+def held_lengths(notes: Iterable[FretNote]) -> list[list[int]]:
+    """Work out how long each lane is held when the same lane overlaps itself.
+
+    Playing a lane again cuts its earlier sustain short, and the new one lasts
+    until the later of the two ends. This is what Clone Hero does.
+
+    Args:
+        notes: Notes in tick order.
+
+    Returns:
+        For each note, the length of each of its lanes.
+
+    Example:
+        >>> from chartography.model.enums import Fret
+        >>> held = FretNote(0, ((Fret.GREEN, 300),))
+        >>> again = FretNote(192, ((Fret.GREEN, 0),))
+        >>> held_lengths([held, again])
+        [[192], [108]]
+    """
+    result = []
+    previous: dict[Fret | GHLFret, tuple[list[int], int, int]] = {}
+    for note in notes:
+        lengths = [length for _, length in note.lanes]
+        result.append(lengths)
+        for index, (lane, _) in enumerate(note.lanes):
+            if lane in previous:
+                earlier, slot, start = previous[lane]
+                overlap = start + earlier[slot] - note.tick
+                if overlap > 0:
+                    lengths[index] = max(lengths[index], overlap)
+                    earlier[slot] = note.tick - start
+            previous[lane] = (lengths, index, note.tick)
+    return result

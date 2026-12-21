@@ -109,6 +109,9 @@ FIVE_LANE_OFFSETS: Final = MappingProxyType(
     }
 )
 
+# On a 5-lane kit, these lanes are always cymbals.
+FIVE_LANE_CYMBALS: Final = frozenset({DrumPad.YELLOW, DrumPad.ORANGE})
+
 DOUBLE_KICK_PITCH: Final = 95
 TAP_PITCH: Final = 104
 FLAM_PITCH: Final = 109
@@ -118,7 +121,7 @@ FLAM_PITCH: Final = 109
 TOM_MARKERS: Final = MappingProxyType({110: DrumPad.YELLOW, 111: DrumPad.BLUE, 112: DrumPad.GREEN})
 
 # These apply to every difficulty of the instrument. Pitch 103 means star power
-# in older charts that do not use 116.
+# in older charts, which do not use 116 and have more than one of them.
 SOLO_PITCH: Final = 103
 STAR_POWER_PITCH: Final = 116
 VERSUS_PITCHES: Final = MappingProxyType(
@@ -128,8 +131,16 @@ FRET_LANE_PITCHES: Final = MappingProxyType({126: PhraseKind.TREMOLO, 127: Phras
 DRUM_LANE_PITCHES: Final = MappingProxyType(
     {126: PhraseKind.ROLL_SINGLE, 127: PhraseKind.ROLL_DOUBLE}
 )
-# Lane markers only apply to Hard if their velocity is in this range.
-HARD_LANE_VELOCITIES: Final = range(41, 51)
+# Lane markers always apply to Expert. For easier difficulties, their velocity
+# must be in these ranges.
+LANE_VELOCITIES: Final = MappingProxyType(
+    {
+        Difficulty.EASY: range(21, 31),
+        Difficulty.MEDIUM: range(21, 41),
+        Difficulty.HARD: range(21, 51),
+        Difficulty.EXPERT: range(128),
+    }
+)
 # A big rock ending after a "coda" event. On drums, otherwise an activation.
 FILL_PITCHES: Final = range(120, 125)
 
@@ -153,4 +164,4 @@ VOCAL_LYRIC_SHIFT_PITCH: Final = 1
 SYSEX_HEADER: Final = b"PS\x00"
 SYSEX_ALL_DIFFICULTIES: Final = 0xFF
 SYSEX_OPEN: Final = 0x01
-SYSEX_TAP: Final = 0x04  # Includes its end tick, unlike open.
+SYSEX_TAP: Final = 0x04

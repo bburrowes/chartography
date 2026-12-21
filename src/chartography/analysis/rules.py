@@ -29,6 +29,8 @@ class ScoringRules:
         drum_points: Points for each drum hit outside pro drums.
         pro_tom_points: Points for each tom or kick on pro drums.
         pro_cymbal_points: Points for each cymbal on pro drums.
+        five_lane_cymbals: Whether yellow and orange on a 5-lane kit are worth
+            the same as pro cymbals, as CHOpt has it for Clone Hero.
         dynamics_factor: What a correct ghost or accent multiplies the points
             of its hit by, before combo.
         dynamics_bonus: Points a correct ghost or accent adds to its hit,
@@ -67,6 +69,7 @@ class ScoringRules:
     drum_points: int = 50
     pro_tom_points: int = 50
     pro_cymbal_points: int = 65
+    five_lane_cymbals: bool = True
     dynamics_factor: int = 2
     dynamics_bonus: int = 0
     dynamics_in_base_score: bool = True
@@ -152,6 +155,7 @@ YARG: Final = ScoringRules(
     whole_sustain_steps=False,
     pro_tom_points=60,
     pro_cymbal_points=60,
+    five_lane_cymbals=False,
     dynamics_factor=1,
     dynamics_bonus=25,
     dynamics_in_base_score=False,

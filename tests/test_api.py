@@ -16,7 +16,6 @@ from chartography import (
     TrackKey,
     viz,
 )
-from chartography.analysis import validation
 from chartography.errors import MissingDependencyError
 from chartography.model import Fret, FretNote, Metadata
 from chartography.viz import render
@@ -28,11 +27,10 @@ TRACK: Track[FretNote] = Track(
 SONG = Song(Metadata(), TEMPO, tracks={TRACK.key: TRACK})
 
 # Remove a line when its function is implemented, and test the behaviour instead.
-STUBS: dict[str, Callable[[], object]] = {
-    "validate": lambda: validation.validate(SONG),
-}
+STUBS: dict[str, Callable[[], object]] = {}
 
 
+@pytest.mark.skipif(not STUBS, reason="everything is implemented")
 @pytest.mark.parametrize("name", STUBS)
 def test_stubs_say_they_are_not_implemented(name: str) -> None:
     with pytest.raises(NotImplementedError):

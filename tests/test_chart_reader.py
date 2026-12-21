@@ -164,7 +164,7 @@ def test_hopo_threshold_settings() -> None:
         return read("0 = N 0 0", song="Resolution = 480", ini=ini).tracks[GUITAR].hopo_threshold
 
     assert threshold(Metadata()) == 162
-    assert threshold(Metadata(eighth_note_hopo=True)) == 240
+    assert threshold(Metadata(eighth_note_hopo=True)) == 241
     assert threshold(Metadata(hopo_frequency=170, eighth_note_hopo=True)) == 170
 
 
@@ -197,7 +197,7 @@ def test_six_fret_lanes() -> None:
         (["0 = N 1 0"], Metadata(), DrumKit.FOUR_LANE),
         (["0 = N 2 0", "0 = N 66 0"], Metadata(), DrumKit.FOUR_LANE_PRO),
         (["0 = N 5 0"], Metadata(), DrumKit.FIVE_LANE),
-        (["0 = N 1 96"], Metadata(), DrumKit.FIVE_LANE),
+        (["0 = N 1 96"], Metadata(), DrumKit.FOUR_LANE),
         (["0 = N 5 0", "0 = N 2 9", "0 = N 66 0"], Metadata(), DrumKit.FOUR_LANE_PRO),
         (["0 = N 1 0"], Metadata(five_lane_drums=True), DrumKit.FIVE_LANE),
         (["0 = N 5 0"], Metadata(pro_drums=True), DrumKit.FOUR_LANE_PRO),
@@ -220,7 +220,7 @@ def test_fifth_lane_depends_on_the_kit() -> None:
     lines = ["0 = N 4 0", "0 = N 5 0", "0 = N 44 0"]
     five = read(*lines, section="ExpertDrums").tracks[DRUMS]
     assert five.notes[0].pads == (
-        (DrumPad.ORANGE, 0, DrumFlag.NONE),
+        (DrumPad.ORANGE, 0, DrumFlag.CYMBAL),  # Orange and yellow always are.
         (GREEN, 0, DrumFlag.GHOST),
     )
     four = read("0 = N 4 0", "0 = N 5 0", section="ExpertDrums", ini=Metadata(pro_drums=True))
@@ -233,11 +233,30 @@ def test_fifth_lane_depends_on_the_kit() -> None:
 
 def test_phrase_ends() -> None:
     song = read("0 = N 0 0", "0 = S 2 0", "0 = S 64 768", "0 = S 9 1", section="ExpertDrums")
-    assert song.tracks[DRUMS].phrases == [
+    assert set(song.tracks[DRUMS].phrases) == {
         Phrase(0, 1, PhraseKind.STAR_POWER),
         Phrase(0, 769, PhraseKind.DRUM_ACTIVATION),
-    ]
+    }
     assert codes(song) == ["unknown-phrase"]
+
+
+def test_overlapping_star_power_is_cut_short() -> None:
+    song = read("0 = N 0 0", "0 = S 2 500", "192 = S 2 100", "192 = S 2 50", "900 = S 2 10")
+    assert [(p.tick, p.end) for p in song.tracks[GUITAR].phrases] == [
+        (0, 192),
+        (192, 500),
+        (900, 910),
+    ]
+    assert codes(song) == ["overlapping-phrases"]
+
+
+def test_lane_played_while_held() -> None:
+    song = read("0 = N 0 300", "192 = N 0 0", "192 = N 1 50")
+    assert [note.lanes for note in song.tracks[GUITAR].notes] == [
+        ((Fret.GREEN, 192),),
+        ((Fret.GREEN, 108), (Fret.RED, 50)),
+    ]
+    assert codes(song) == ["overlapping-sustain"]
 
 
 @pytest.mark.parametrize(
@@ -246,9 +265,9 @@ def test_phrase_ends() -> None:
         (["0 = E solo", "192 = E soloend"], [(0, 193)], []),
         (["0 = E [solo]", '192 = E "soloend"'], [(0, 193)], []),
         (["0 = E solo", "192 = E soloend", "192 = E solo", "384 = E soloend"], [(0, 192), (192, 385)], []),  # noqa: E501
-        (["0 = E solo", "192 = E solo", "192 = E soloend", "384 = E soloend"], [(0, 192), (192, 385)], []),  # noqa: E501
+        (["0 = E solo", "96 = E solo", "192 = E soloend", "384 = E soloend"], [(0, 96), (96, 385)], ["overlapping-phrases"]),  # noqa: E501
         (["96 = E solo", "96 = E soloend"], [(96, 97)], []),
-        (["0 = E solo", "96 = E solo", "192 = E soloend"], [(0, 193)], ["unmatched-solo"]),
+        (["0 = E solo", "96 = E solo", "192 = E soloend"], [(96, 193)], ["unmatched-solo"]),
         (["0 = E soloend"], [], ["unmatched-solo"]),
         (["0 = E solo"], [], ["unmatched-solo"]),
     ],

@@ -5,8 +5,8 @@ Load, analyse and draw rhythm game charts for Clone Hero and YARG.
 > **Status: early.** Loading `.chart` and `.mid` files with their `song.ini`
 > works, and so does converting between ticks, seconds and measures. Scores, star
 > cutoffs, star power paths, average multipliers, note statistics and drawing work
-> for drums and fretted instruments. So does working through a whole library.
-> Validation is declared and documented, but raises `NotImplementedError`.
+> for drums and fretted instruments. So do checking charts for mistakes and working
+> through a whole library. Vocals are loaded, but not scored or drawn.
 
 ## Setup
 
@@ -84,6 +84,19 @@ uv run pdoc -d google chartography            # browse the API reference
 uv run pdoc -d google chartography -o site    # write it as HTML
 ```
 
+To compare chart reading and mistake checking with scan-chart, which needs
+Node.js, see [tools/scan_chart/compare.py](tools/scan_chart/compare.py).
+
 To test against real songs, set `CHARTOGRAPHY_CORPUS` to one or more folders
 separated by `;` on Windows or `:` elsewhere. A fixed sample is used unless
 `CHARTOGRAPHY_CORPUS_FULL=1` is also set. Songs are only read, never changed.
+
+## Credits
+
+- [scan-chart](https://github.com/Geomitron/scan-chart) by Geomitron (MIT licence), the
+  library behind [Bridge](https://github.com/Geomitron/Bridge). `validate()` is a port of
+  its checks, and the chart readers follow its rules, which match Clone Hero's.
+- [GuitarGame_ChartFormats](https://github.com/TheNathannator/GuitarGame_ChartFormats) by
+  TheNathannator, for documenting the file formats.
+- [CHOpt](https://github.com/GenericMadScientist/CHOpt) by GenericMadScientist, for showing
+  how Clone Hero scores and star power work. No code is copied from it.

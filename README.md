@@ -116,7 +116,9 @@ exactly as they are.
 - `replace_image` puts new album art or a new background in a song folder, at the right
   size, keeping the name and format of the image it replaces.
 - `mark_explicit` sets `explicit_lyrics` when the lyrics have strong profanity or slurs. The
-  list of slurs is downloaded on first use and is not part of this package.
+  list of slurs is part of this package, so no internet connection is needed. It is kept
+  masked, so its words are not readable in the package's files, and is unmasked in memory
+  when needed. Nothing is downloaded or saved.
 
 ## How it fits together
 
@@ -164,7 +166,7 @@ changed.
 - [GuitarGame_ChartFormats](https://github.com/TheNathannator/GuitarGame_ChartFormats) by
   TheNathannator, for documenting the file formats.
 - [profanity-list](https://github.com/dsojevic/profanity-list) by David Sojevic (MIT licence),
-  for the list of slurs that `mark_explicit` downloads.
+  for the list of slurs that `mark_explicit` uses, included masked; see THIRD_PARTY_NOTICES.md.
 - [CHOpt](https://github.com/GenericMadScientist/CHOpt) by GenericMadScientist, for showing
   how Clone Hero scores and star power work. No code is copied from it.
 

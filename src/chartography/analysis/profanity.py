@@ -1,34 +1,39 @@
 """Finding strong profanity and slurs in lyrics.
 
 Slurs come from a list by David Sojevic
-(https://github.com/dsojevic/profanity-list, MIT licence). It is downloaded the
-first time it is needed and then kept, so that none of them are in this package.
+(https://github.com/dsojevic/profanity-list, MIT licence; see
+THIRD_PARTY_NOTICES.md). The list is part of this package, so nothing is ever
+downloaded or saved. It is kept masked in ``_words.bin``, so that its words are
+not readable in the package's files, and is unmasked in memory when it is first
+needed. Masking only hides the words from view: anyone can unmask them, as this
+module does. ``tools/make_word_list.py`` makes the file.
 """
 
 from __future__ import annotations
 
 import hashlib
 import json
-import os
 import re
-import sys
-import tempfile
+import zlib
 from collections.abc import Iterable
 from functools import lru_cache
-from pathlib import Path
+from importlib.resources import files
 from typing import Any, Final
-from urllib.request import urlopen
 
 from chartography.analysis.lyrics import _search
 from chartography.errors import ChartError
 from chartography.model import Lyric, Song
 
-# One exact version, so that results never change by themselves.
+# The exact version included, so that results never change by themselves. Where it
+# came from, and its checksum, which is checked each time it is unmasked.
 _URL: Final = (
     "https://raw.githubusercontent.com/dsojevic/profanity-list/"
     "c27924319aa9bd6f917e3782b4f4b6604a50b652/en.json"
 )
 _SHA256: Final = "bcf8bfc09dd3f7480972cb041a4cba291a6ff16a6fbf29022d5d679e3c39502c"
+_FILE: Final = "_words.bin"
+_MAGIC: Final = b"CGWL1"  # chartography word list, version 1 of the masking.
+_KEY: Final = hashlib.sha256(b"chartography: a masked word list, not a secret").digest()
 
 # The list only has some forms of these. Anything looser would match Japanese
 # verbs such as "aishite", which are common in lyrics.
@@ -50,7 +55,7 @@ def find_profanity(song: Song, *, extra: Iterable[str] = ()) -> list[Lyric]:
     with ``extra``. Words that are partly censored, such as ``s**t``, count too.
     Only English is covered.
 
-    The first call downloads a list of slurs, which needs an internet connection.
+    The list of slurs is part of this package, so no internet connection is needed.
 
     Args:
         song: Song to search.
@@ -60,7 +65,7 @@ def find_profanity(song: Song, *, extra: Iterable[str] = ()) -> list[Lyric]:
         Each match with the tick where it starts.
 
     Raises:
-        ChartError: If the list could not be downloaded.
+        ChartError: If the included list is damaged.
 
     Example:
         >>> from chartography import load
@@ -92,33 +97,58 @@ def _strong_words() -> tuple[tuple[str, ...], tuple[str, ...]]:
 
 
 def _word_list() -> list[dict[str, Any]]:
-    """Read the list, downloading it if there is no intact copy."""
-    path = _cache_folder() / "profanity-list-1.0.0.json"
-    data = path.read_bytes() if path.is_file() else b""
+    """Unmask the included list, in memory, and check that it is the expected one."""
+    try:
+        data = unmask((files(__package__) / _FILE).read_bytes())
+    except (OSError, ValueError, zlib.error) as error:
+        raise ChartError(f"the included list of slurs cannot be read: {error}") from error
     if hashlib.sha256(data).hexdigest() != _SHA256:
-        try:
-            with urlopen(_URL, timeout=30) as response:
-                data = response.read()
-        except OSError as error:
-            raise ChartError(f"the list of slurs could not be downloaded: {error}") from error
-        if hashlib.sha256(data).hexdigest() != _SHA256:
-            raise ChartError("the downloaded list of slurs is not the expected one")
-        path.parent.mkdir(parents=True, exist_ok=True)
-        # Several processes may do this at once, so move a finished file into place.
-        handle, name = tempfile.mkstemp(dir=path.parent)
-        with os.fdopen(handle, "wb") as file:
-            file.write(data)
-        try:
-            os.replace(name, path)
-        except PermissionError:  # Windows, while another process reads its own copy.
-            os.unlink(name)
+        raise ChartError("the included list of slurs is not the expected one")
     entries: list[dict[str, Any]] = json.loads(data)
     return entries
 
 
-def _cache_folder() -> Path:
-    if sys.platform == "win32":
-        base = os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local"
-    else:
-        base = os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache"
-    return Path(base, "chartography")
+def mask(data: bytes) -> bytes:
+    """Hide data from view: compress it, then mix it with a fixed key.
+
+    This is not encryption: ``unmask`` undoes it, with no secret needed.
+
+    Args:
+        data: What to hide.
+
+    Returns:
+        The masked data.
+
+    Example:
+        >>> masked = mask(b"some words")
+        >>> b"words" in masked, unmask(masked)
+        (False, b'some words')
+    """
+    return _MAGIC + _mix(zlib.compress(data, 9))
+
+
+def unmask(masked: bytes) -> bytes:
+    """Undo ``mask``.
+
+    Args:
+        masked: Data made by ``mask``.
+
+    Returns:
+        The data as it was.
+
+    Raises:
+        ValueError: If the data was not made by ``mask``.
+
+    Example:
+        >>> unmask(mask(b"hello"))
+        b'hello'
+    """
+    if not masked.startswith(_MAGIC):
+        raise ValueError("not a masked word list")
+    return zlib.decompress(_mix(masked[len(_MAGIC) :]))
+
+
+def _mix(data: bytes) -> bytes:
+    """XOR with the key, repeated. Doing it twice gives the data back."""
+    key = (_KEY * (len(data) // len(_KEY) + 1))[: len(data)]
+    return bytes(a ^ b for a, b in zip(data, key, strict=True))

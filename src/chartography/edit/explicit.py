@@ -48,7 +48,7 @@ def mark_explicit(
         FileNotFoundError: If there is no chart, or no ``song.ini`` and
             ``create`` is ``False``.
         ChartError: If the chart or ``song.ini`` is too damaged, or the list of
-            slurs could not be downloaded.
+            slurs included in this package is damaged.
 
     Example:
         >>> edit = mark_explicit("My pack/Example")  # doctest: +SKIP

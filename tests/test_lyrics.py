@@ -1,9 +1,9 @@
 """The list of slurs is replaced by made-up words, so that none are in this file."""
 
-import hashlib
 import json
+import socket
 from collections.abc import Iterator
-from io import BytesIO
+from importlib.resources import files
 from pathlib import Path
 
 import pytest
@@ -127,38 +127,41 @@ def test_more_words_can_be_added() -> None:
     assert find_profanity(sing("bitches"), extra=["Bitch*"])
 
 
-# --- Downloading the list
+# --- The included list
 
 
-def test_the_list_is_downloaded_once_and_checked(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+def test_the_included_list_is_the_pinned_one_and_needs_no_internet(
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.undo()  # Use the real function.
+    monkeypatch.undo()  # Use the real list. Nothing from it is shown here.
+
+    def no_internet(*_: object, **__: object) -> None:
+        raise AssertionError("the internet was used")
+
+    monkeypatch.setattr(socket, "create_connection", no_internet)
+    monkeypatch.setattr(socket.socket, "connect", no_internet)
+    entries = profanity._word_list()
+    assert len(entries) > 100 and {"match", "tags", "severity"} <= set(entries[0])
+    # Its words are not readable in the file that holds them.
+    masked = (files("chartography.analysis") / "_words.bin").read_bytes()
+    words = {w for e in entries for w in e["match"].replace("*", "").split("|") if len(w) >= 4}
+    assert not any(word.encode() in masked for word in words)
+
+
+def test_masking_round_trips_and_damage_is_explained(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.undo()
     data = json.dumps(LIST).encode()
-    asked = []
-
-    def download(url: str, timeout: float) -> BytesIO:
-        asked.append(url)
-        return BytesIO(data)
-
-    monkeypatch.setattr(profanity, "_cache_folder", lambda: tmp_path / "cache")
-    monkeypatch.setattr(profanity, "urlopen", download)
+    masked = profanity.mask(data)
+    assert profanity.unmask(masked) == data and b"zonk" not in masked
+    with pytest.raises(ValueError, match="not a masked"):
+        profanity.unmask(data)
+    # A changed list is caught by its checksum; a broken file is explained.
+    monkeypatch.setattr(profanity, "unmask", lambda _: data)
     with pytest.raises(ChartError, match="not the expected one"):
         profanity._word_list()
-    monkeypatch.setattr(profanity, "_SHA256", hashlib.sha256(data).hexdigest())
-    assert profanity._word_list() == profanity._word_list() == LIST
-    assert len(asked) == 2  # Once for the wrong list, and once for the right one.
-
-
-def test_being_offline_is_explained(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.undo()
-
-    def fail(url: str, timeout: float) -> BytesIO:
-        raise OSError("no connection")
-
-    monkeypatch.setattr(profanity, "_cache_folder", lambda: tmp_path)
-    monkeypatch.setattr(profanity, "urlopen", fail)
-    with pytest.raises(ChartError, match="no connection"):
+    monkeypatch.setattr(profanity, "_FILE", "missing.bin")
+    with pytest.raises(ChartError, match="cannot be read"):
         profanity._word_list()
 
 

@@ -4,7 +4,7 @@ Official charts never change, so the tests that load real songs only use these,
 wherever they are kept. Clone Hero's leaderboards identify songs the same way.
 
 Usage:
-    uv run python tools/official_charts.py "D:/Games/Clone Hero/Base Games"
+    uv run python tools/official_charts.py "path/to/Clone Hero/Base Games"
 
 The folder holds one folder per game, such as "Guitar Hero III", with the songs
 inside. Charts are only read. The result is written to

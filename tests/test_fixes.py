@@ -280,3 +280,47 @@ def test_a_problem_without_a_place_is_skipped(tmp_path: Path) -> None:
     folder = song_folder(tmp_path)
     plan = plan_fixes(folder, [Diagnostic(Severity.WARNING, "empty-star-power", "x")])
     assert plan.skipped and "where" in plan.skipped[0][1]
+
+
+def test_audio_is_renamed_to_its_stem(tmp_path: Path) -> None:
+    # Only the case is wrong: the file is renamed in place, even where case is ignored.
+    folder = song_folder(tmp_path)
+    (folder / "song.ogg").rename(folder / "Song.OGG")
+    (folder / "Guitar.ogg").write_bytes(b"guitar")
+    assert codes(folder).count("invalid-audio") == 2
+    left = fix(folder, {"invalid-audio"})
+    assert "invalid-audio" not in left
+    names = sorted(path.name for path in folder.iterdir())
+    assert "song.ogg" in names and "guitar.ogg" in names
+    assert "Song.OGG" not in names and "Guitar.ogg" not in names
+    assert (folder / "guitar.ogg").read_bytes() == b"guitar"
+
+
+def test_audio_with_any_name_becomes_song_only_when_it_is_the_only_audio(
+    tmp_path: Path,
+) -> None:
+    folder = song_folder(tmp_path)
+    (folder / "song.ogg").rename(folder / "track 1.mp3")
+    (folder / "preview.ogg").write_bytes(b"")  # Not part of the song.
+    fix(folder, {"invalid-audio"})
+    assert (folder / "song.mp3").exists() and not (folder / "track 1.mp3").exists()
+
+    # With other audio, which part it is cannot be told.
+    (tmp_path / "other").mkdir()
+    other = song_folder(tmp_path / "other")
+    (other / "mystery.ogg").write_bytes(b"")
+    problems = [p for p in validate_folder(other) if p.code == "invalid-audio"]
+    plan = plan_fixes(other, problems)
+    assert not plan.edits and "cannot be told" in plan.skipped[0][1]
+
+
+def test_other_song_ini_values_join_the_same_edit(tmp_path: Path) -> None:
+    folder = song_folder(tmp_path)
+    problems = [p for p in validate_folder(folder) if p.code == "extra-value"]
+    plan = plan_fixes(folder, problems, ini={"song_length": "185250"})
+    ini_edits = [edit for edit in plan.edits if edit.path.name == "song.ini"]
+    assert len(ini_edits) == 1  # The fix and the extra value: one edit.
+    for edit in plan.edits:
+        edit.save()
+    text = (folder / "song.ini").read_text()
+    assert "song_length = 185250" in text and "diff_bass" not in text

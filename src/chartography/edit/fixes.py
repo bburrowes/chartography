@@ -32,7 +32,13 @@ from os import PathLike
 from pathlib import Path
 from typing import Any, Final
 
-from chartography.analysis.files import _ALBUM_NAMES, _AUDIO_TYPES, _VIDEO_TYPES, ini_files
+from chartography.analysis.files import (
+    _ALBUM_NAMES,
+    _AUDIO_NAMES,
+    _AUDIO_TYPES,
+    _VIDEO_TYPES,
+    ini_files,
+)
 from chartography.analysis.validation import SUSTAIN_GAP
 from chartography.edit.chart import ChartEvent, edit_chart
 from chartography.edit.files import FileEdit
@@ -67,6 +73,10 @@ SAFE: Final[Mapping[str, str]] = {
     "extra-value": "Remove the rating, as that instrument is not charted",
     "invalid-chart": "Rename the chart to notes.chart or notes.mid",
     "invalid-ini": "Rename the file to song.ini",
+    "invalid-audio": (
+        "Rename the audio to the part it is: its name in lowercase, or song if it is the "
+        "song's only audio"
+    ),
     "invalid-metadata": "Add a [song] line at the top of song.ini",
     "no-metadata": "Make a song.ini from the chart",
     "album-art-size": "Resize the album art to 512x512",
@@ -220,6 +230,8 @@ def plan_fixes(
     folder: str | PathLike[str],
     problems: Iterable[Diagnostic],
     choices: Mapping[str, str] | None = None,
+    *,
+    ini: Mapping[str, str] | None = None,
 ) -> FixPlan:
     """Plan fixes for mistakes that ``validate_folder`` found in a song folder.
 
@@ -231,6 +243,8 @@ def plan_fixes(
         problems: Mistakes to fix, from ``validate_folder`` on this folder.
         choices: The way to fix each kind, by code, from ``options``. Kinds of
             ``SAFE`` left out are fixed; kinds of ``CHOICES`` left out are ignored.
+        ini: Other ``song.ini`` values to set at the same time, for fixes the
+            caller works out itself. All changes to ``song.ini`` are one edit.
 
     Returns:
         The plan. Mistakes that cannot be fixed, or are ignored, are in
@@ -249,6 +263,7 @@ def plan_fixes(
     planner = _Planner(folder, dict(choices or {}))
     for problem in problems:
         planner.add(problem)
+    planner.ini.update(ini or {})
     return planner.finish()
 
 
@@ -296,8 +311,9 @@ class _Planner:
     ini_remove: set[str] = field(default_factory=set)
     ini_join: set[str] = field(default_factory=set)
     # Other files.
-    files: dict[Path, FileEdit] = field(default_factory=dict)
-    renames: dict[Path, Path] = field(default_factory=dict)  # Old name to new.
+    # By exact file name: Windows paths ignore case, so Song.ogg and song.ogg would clash.
+    files: dict[str, FileEdit] = field(default_factory=dict)
+    renames: dict[str, str] = field(default_factory=dict)  # Old name to new.
 
     def __post_init__(self) -> None:
         self.names = sorted(entry.name for entry in os.scandir(self.folder) if entry.is_file())
@@ -487,21 +503,31 @@ class _Planner:
     def remove_file(self, name: str, why: str) -> None:
         path = self.folder / name
         # A file that goes away is not renamed as well.
-        renamed_to = self.renames.pop(path, None)
+        renamed_to = self.renames.pop(name, None)
         if renamed_to is not None:
             self.files.pop(renamed_to, None)
-        self.files[path] = FileEdit(path, path.read_bytes(), None, (f"removed: {why}",))
+        self.files[name] = FileEdit(path, path.read_bytes(), None, (f"removed: {why}",))
 
     def rename_file(self, name: str, new: str) -> None:
-        if any(other.lower() == new.lower() for other in self.names):
+        if name == new:
+            return
+        # Only the case differs: the file itself is the one with that name.
+        case_only = name.lower() == new.lower()
+        if any(other.lower() == new.lower() and other != name for other in self.names):
             raise _Skip(f"{new} already exists")
         old, path = self.folder / name, self.folder / new
-        if old in self.files and old not in self.renames:
+        if name in self.files and name not in self.renames:
             raise _Skip(f"{name} is being removed")
         data = old.read_bytes()
-        self.files[path] = FileEdit(path, None, data, (f"made from {name}",))
-        self.files[old] = FileEdit(old, data, None, (f"renamed to {new}",))
-        self.renames[old] = path
+        made = FileEdit(path, None, data, (f"made from {name}",))
+        gone = FileEdit(old, data, None, (f"renamed to {new}",))
+        if case_only:
+            # Where case is ignored, the old file must go first, or the new one is
+            # taken to be there already. Saving keeps this order.
+            self.files[name], self.files[new] = gone, made
+        else:
+            self.files[new], self.files[name] = made, gone
+        self.renames[name] = new
 
 
 def _track_key(source: str) -> TrackKey | None:
@@ -1203,6 +1229,30 @@ def _invalid_ini(planner: _Planner, problem: Diagnostic, _choice: str) -> str:
     return f"Rename {name} to song.ini"
 
 
+@_handles("invalid-audio")
+def _invalid_audio(planner: _Planner, problem: Diagnostic, _choice: str) -> str:
+    name = problem.source or ""
+    stem, extension = os.path.splitext(name)
+    extension = extension.lower()
+    if extension not in _AUDIO_TYPES:
+        raise _Skip(f"{extension or 'No extension'} is not a type of audio games play")
+    if stem.lower() in _AUDIO_NAMES:  # Only the case is wrong.
+        new = stem.lower() + extension
+    else:
+        others = [
+            n
+            for n in planner.names
+            if n != name
+            and os.path.splitext(n)[1].lower() in _AUDIO_TYPES
+            and os.path.splitext(n)[0].lower() not in ("preview", "crowd")
+        ]
+        if others:
+            raise _Skip(f"Which part of the song {name} is cannot be told from its name")
+        new = "song" + extension  # The song's only audio.
+    planner.rename_file(name, new)
+    return f"Rename {name} to {new}"
+
+
 @_handles("multiple-chart")
 def _multiple_chart(planner: _Planner, problem: Diagnostic, _choice: str) -> str:
     keep = choose_chart(planner.names)
@@ -1266,8 +1316,8 @@ def _multiple_audio(planner: _Planner, problem: Diagnostic, choice: str) -> str:
 
 @_handles("album-art-size", "background-size")
 def _image_size(planner: _Planner, problem: Diagnostic, _choice: str) -> str:
-    path = planner.folder / (problem.source or "")
-    if path in planner.files:
+    name = problem.source or ""
+    if name in planner.files:
         raise _Skip("The image is already being changed")
-    planner.files[path] = resize_image(path)
+    planner.files[name] = resize_image(planner.folder / name)
     return SAFE[problem.code]

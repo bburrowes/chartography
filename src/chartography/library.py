@@ -7,15 +7,18 @@ for mistakes, and ``edit`` plans changes to charts before they are released.
 
 from __future__ import annotations
 
+import ctypes
 import os
+import re
+import sys
 from collections import deque
 from collections.abc import Callable, Collection, Iterable, Iterator
 from concurrent.futures import Executor, Future, ProcessPoolExecutor, ThreadPoolExecutor
 from dataclasses import dataclass
-from functools import partial
+from functools import cmp_to_key, partial
 from os import PathLike
 from pathlib import Path
-from typing import Generic, TypeVar
+from typing import Any, Generic, TypeVar
 
 from chartography.analysis.files import validate_folder
 from chartography.edit.files import FileEdit
@@ -23,6 +26,7 @@ from chartography.errors import ChartError, Diagnostic
 from chartography.io import choose_chart, load, load_metadata
 from chartography.model import Metadata, Song, TrackKey
 
+_DIGITS = re.compile(r"(\d+)")
 _A = TypeVar("_A")
 _T = TypeVar("_T")
 
@@ -98,6 +102,8 @@ def scan(root: str | PathLike[str], *, workers: int = 8) -> Iterator[SongEntry]:
     Returns:
         An iterator with one entry for each folder that holds a chart. If there
         are several charts in a folder, it gives the one ``load`` would choose.
+        Folders come in the order Windows Explorer shows them (see
+        ``folder_order``), each followed by the folders inside it.
 
     Raises:
         NotADirectoryError: If ``root`` is not a folder.
@@ -265,10 +271,57 @@ def _check_workers(workers: int) -> None:
         raise ValueError(f"workers must be positive, got {workers}")
 
 
+def _natural_key(name: str) -> tuple[tuple[tuple[int, int | str], ...], str]:
+    """Sort as people read: case is ignored, and numbers go by their value.
+
+    Names that differ only in case or leading zeros still get a fixed order, by
+    the name itself, but only after everything else is equal.
+    """
+    parts = tuple(
+        (0, int(part)) if part.isdigit() else (1, part.casefold())
+        for part in _DIGITS.split(name)
+        if part
+    )
+    return parts, name
+
+
+def _explorer_key() -> Callable[[str], Any]:
+    """Windows Explorer's order on Windows, and a close match elsewhere."""
+    if sys.platform == "win32":
+        try:
+            compare = ctypes.windll.shlwapi.StrCmpLogicalW
+        except (AttributeError, OSError):
+            return _natural_key
+        compare.argtypes = (ctypes.c_wchar_p, ctypes.c_wchar_p)
+        compare.restype = ctypes.c_int
+        return cmp_to_key(lambda a, b: compare(a, b) or (a > b) - (a < b))
+    return _natural_key
+
+
+def folder_order(names: Iterable[str]) -> list[str]:
+    """Sort folder names in the order Windows Explorer shows them.
+
+    Case is ignored and numbers go by their value, so "song 9" comes before
+    "Song 10". ``scan`` finds songs in this order.
+
+    Args:
+        names: Folder or file names.
+
+    Returns:
+        The names, sorted.
+
+    Example:
+        >>> folder_order(["b", "Song 10", "apple", "Song 9", "Zebra"])
+        ['apple', 'b', 'Song 9', 'Song 10', 'Zebra']
+    """
+    return sorted(names, key=_explorer_key())
+
+
 def _find_charts(root: Path) -> Iterator[Path]:
-    """Yield the chart to load from each folder."""
+    """Yield the chart to load from each folder, in Explorer's order."""
+    key = _explorer_key()
     for folder, folders, names in os.walk(root):
-        folders.sort()
+        folders.sort(key=key)
         if chosen := choose_chart(names):
             yield Path(folder, chosen)
 

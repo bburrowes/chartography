@@ -144,8 +144,13 @@ To compare chart reading and mistake checking with scan-chart, which needs
 Node.js, see [tools/scan_chart/compare.py](tools/scan_chart/compare.py).
 
 To test against real songs, set `CHARTOGRAPHY_CORPUS` to one or more folders
-separated by `;` on Windows or `:` elsewhere. A fixed sample is used unless
-`CHARTOGRAPHY_CORPUS_FULL=1` is also set. Songs are only read, never changed.
+separated by `;` on Windows or `:` elsewhere. Only official charts are used, because
+they never change. They are found by the MD5 of the chart file, so the folders can
+be laid out in any way, and other charts in them are ignored. The list of official
+charts is in [tests/data/official_charts.json](tests/data/official_charts.json); remake
+it with `uv run python tools/official_charts.py <folder of games>`. A fixed sample is
+loaded unless `CHARTOGRAPHY_CORPUS_FULL=1` is also set. Songs are only read, never
+changed.
 
 ## Credits
 

@@ -4,8 +4,16 @@ import pytest
 
 from chartography import Difficulty, Instrument, TempoMap, Track, TrackKey
 from chartography.analysis.hopo import resolve
-from chartography.analysis.stats import TrackStats, nps_curve, summarize
+from chartography.analysis.stats import (
+    TrackStats,
+    VocalStats,
+    nps_curve,
+    summarize,
+    tempo_stats,
+    vocal_stats,
+)
 from chartography.model import (
+    Anchor,
     DrumFlag,
     DrumNote,
     DrumPad,
@@ -15,6 +23,10 @@ from chartography.model import (
     NoteKind,
     Phrase,
     PhraseKind,
+    TempoChange,
+    TimeSignature,
+    VocalNote,
+    VocalTrack,
 )
 
 TEMPO = TempoMap(192)
@@ -75,6 +87,11 @@ def test_summary() -> None:
         peak_nps=2.0,
         star_power_phrases=1,
         solos=1,
+        lanes={"Green": 3, "Red": 2},
+        phrases={"star_power": 1, "solo": 1},
+        sustain_seconds=0.5,
+        longest_sustain_seconds=0.5,
+        last_note_seconds=2.0,
     )
 
 
@@ -84,9 +101,68 @@ def test_summary_of_drums_and_empty_tracks() -> None:
     double = ((DrumPad.KICK, 0, DrumFlag.DOUBLE_KICK),)
     notes = [DrumNote(0, pads), DrumNote(96, double)]
     drums = Track(TrackKey(Instrument.DRUMS, Difficulty.EXPERT), notes)
-    stats = TrackStats(notes=3, chords=1, duration_seconds=0.25, average_nps=8.0, peak_nps=2.0)
+    stats = TrackStats(
+        notes=3,
+        chords=1,
+        duration_seconds=0.25,
+        average_nps=8.0,
+        peak_nps=2.0,
+        lanes={"Kick": 2, "Red": 1},
+        modifiers={"Ghost": 1, "Double kick": 1},
+        last_note_seconds=0.25,
+    )
     assert summarize(drums, TEMPO) == stats
     assert summarize(guitar(), TEMPO) == TrackStats()
+
+
+def test_lanes_modifiers_and_sustains() -> None:
+    # A disco flip plays red as a yellow cymbal; cymbals count apart from toms.
+    flip = DrumFlag.DISCO_FLIP
+    hits = [
+        DrumNote(0, ((DrumPad.RED, 0, flip), (DrumPad.YELLOW, 0, flip))),
+        DrumNote(96, ((DrumPad.YELLOW, 0, DrumFlag.CYMBAL | DrumFlag.ACCENT),)),
+    ]
+    drums = summarize(Track(TrackKey(Instrument.DRUMS, Difficulty.EXPERT), hits), TEMPO)
+    assert drums.lanes == {"Yellow cymbal": 2, "Red": 1}
+    assert drums.modifiers == {"Disco flip": 2, "Cymbal": 1, "Accent": 1}
+
+    # Overlapping sustains count once; an open note counts in chords too.
+    held = guitar(
+        FretNote(0, ((G, 384),)),
+        FretNote(192, ((Fret.OPEN, 384),)),
+        note(1000, Fret.OPEN, R, flags=NoteFlag.FORCE_HOPO),
+    )
+    stats = summarize(held, TEMPO)
+    assert stats.sustain_seconds == 1.5 and stats.longest_sustain_seconds == 1.0
+    assert stats.open_notes == 2 and stats.lanes["Open"] == 2
+    assert stats.modifiers == {"Forced HOPO": 1}
+
+
+def test_tempo_summary() -> None:
+    tempo = TempoMap(
+        192,
+        (TempoChange(0, 100.0), TempoChange(768, 200.0), TempoChange(5000, 50.0)),
+        (TimeSignature(0, 4), TimeSignature(768, 7, 8), TimeSignature(1152, 4)),
+        (Anchor(768, 2_400_000),),
+    )
+    stats = tempo_stats(tempo, 1536)  # The last tempo comes after the end, so is left out.
+    assert (stats.lowest_bpm, stats.highest_bpm, stats.tempo_changes) == (100.0, 200.0, 1)
+    assert stats.average_bpm == pytest.approx(8 / 3.6 * 60)
+    assert stats.time_signatures == ("4/4", "7/8")
+    assert (stats.time_signature_changes, stats.anchors) == (2, 1)
+    assert stats.seconds == pytest.approx(3.6)
+    assert tempo_stats(TempoMap(192), 0).average_bpm == 120.0
+
+
+def test_vocal_summary() -> None:
+    part = VocalTrack(
+        Instrument.HARMONY_1,
+        [VocalNote(0, 96, 50, "a"), VocalNote(96, 96, 70, "b"), VocalNote(192, 0, None, "c#")],
+        percussion=[300, 400],
+        phrases=[Phrase(0, 300, PhraseKind.LYRICS), Phrase(0, 100, PhraseKind.STAR_POWER)],
+    )
+    assert vocal_stats(part) == VocalStats(3, 2, 1, 50, 70, 2, 1, 1)
+    assert vocal_stats(VocalTrack(Instrument.VOCALS)) == VocalStats()
 
 
 def test_density() -> None:

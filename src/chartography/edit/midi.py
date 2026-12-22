@@ -106,7 +106,9 @@ def edit_midi(
         path: Song folder or ``.mid`` file.
         change: Called with each ``MidiText`` and ``MidiNote``. Returns the event
             to keep it, a changed copy, several events to replace it with, or
-            ``None`` to remove it. Events cannot move to another track.
+            ``None`` to remove it. Events cannot move to another track. A note
+            that starts but never ends has a length of 0, and can only be kept
+            as it is or removed.
         add: New events, for tracks that already exist.
 
     Returns:
@@ -243,6 +245,11 @@ def _events(name: str, raws: list[_Raw]) -> list[tuple[MidiEvent, list[int]]]:
                 length = raw.tick - start.tick
                 note = MidiNote(name, start.tick, length, first, start.data[2], key[0])
                 found.append((note, [on, index]))
+    # Notes that start but never end. Games leave them out.
+    for (channel, pitch), starts in playing.items():
+        for on in starts:
+            start = raws[on]
+            found.append((MidiNote(name, start.tick, 0, pitch, start.data[2], channel), [on]))
     return sorted(found, key=lambda item: item[1][0])
 
 

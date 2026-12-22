@@ -3,12 +3,12 @@
 from __future__ import annotations
 
 import re
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from os import PathLike
 from pathlib import Path
 from typing import Final
 
-from chartography.edit._text import check_single_line, read_text, split_ending
+from chartography.edit._text import TextFile, check_single_line, read_text, split_ending
 from chartography.edit.files import FileEdit
 from chartography.errors import ChartError
 from chartography.io import load_metadata
@@ -25,6 +25,9 @@ def edit_ini(
     changes: Mapping[str, str | int | float | None],
     *,
     create: bool = False,
+    add_header: bool = False,
+    remove_lines: Collection[str] = (),
+    join_lines: Collection[str] = (),
 ) -> FileEdit:
     """Plan changes to the values in a ``song.ini`` file.
 
@@ -41,6 +44,12 @@ def edit_ini(
             artist, album, genre, year, charter, length, preview start and
             delay from the chart, then gets the changes. A ``.mid`` chart has
             none of these, so only the changes go in. The new file is UTF-8.
+        add_header: Add a ``[song]`` line at the top if the file has none,
+            instead of raising.
+        remove_lines: Lines to remove, wherever they are, as their text without
+            spaces at either end. For lines that cannot be read as a value.
+        join_lines: Lines to add to the end of the line before them, with a
+            space between, given in the same way. For values split over lines.
 
     Returns:
         The planned change. Call ``save`` on it to write it. Its ``creates`` is
@@ -86,6 +95,10 @@ def edit_ini(
         notes.append("song.ini: created from the chart")
     else:
         raise FileNotFoundError(f"no such file: {path}")
+    _fix_lines(text, remove_lines, join_lines, notes)
+    if add_header and not any(_is_song_header(line) for line in text.lines):
+        text.lines.insert(0, f"[song]{text.newline}")
+        notes.append("[song]: added at the top")
     start, end = _song_section(text.lines, path)
 
     seen = set()
@@ -120,6 +133,32 @@ def edit_ini(
         return FileEdit(path, before, before)
     text.lines[start:end] = section
     return FileEdit(path, before, text.encode(), tuple(notes))
+
+
+def _is_song_header(line: str) -> bool:
+    header = _SECTION.fullmatch(split_ending(line)[0])
+    return header is not None and header[1].lower() == "song"
+
+
+def _fix_lines(
+    text: TextFile, remove: Collection[str], join: Collection[str], notes: list[str]
+) -> None:
+    """Remove lines, or join them to the line before, matched by their text."""
+    if not remove and not join:
+        return
+    lines: list[str] = []
+    for line in text.lines:
+        content, ending = split_ending(line)
+        bare = content.strip()
+        if bare and bare in remove:
+            notes.append(f"removed the line {bare!r}")
+        elif bare and bare in join and lines:
+            before, before_ending = split_ending(lines[-1])
+            lines[-1] = f"{before.rstrip()} {bare}{before_ending or ending}"
+            notes.append(f"joined {bare!r} to the line before")
+        else:
+            lines.append(line)
+    text.lines = lines
 
 
 def _find_ini(path: Path, create: bool) -> Path:

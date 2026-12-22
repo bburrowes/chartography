@@ -211,7 +211,10 @@ def test_damaged_ini(folder: Path) -> None:
 
 
 def test_ini_names(folder: Path) -> None:
-    (folder / "desktop.ini").write_text("[x]")
+    # Windows keeps folder settings in desktop.ini, so unlike scan-chart that is ignored.
+    (folder / "desktop.ini").write_text("[.ShellClassInfo]")
+    assert codes(folder) == []
+    (folder / "other.ini").write_text("[x]")
     assert codes(folder) == ["invalid-ini", "multiple-ini-files"]
 
 

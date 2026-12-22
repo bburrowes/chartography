@@ -63,7 +63,8 @@ _PROBLEMS: Final = {
 _EXTRA_CODES: Final = frozenset({"missing-metadata", "uneven-star-power"})
 
 _LEADING_SILENCE: Final = 1.0
-_SUSTAIN_GAP: Final = 0.040
+SUSTAIN_GAP: Final = 0.040
+"""Seconds between the end of a sustain and the next note, at least."""
 _SHORT_SUSTAIN: Final = 0.100
 _BROKEN: Final = 0.015
 _ROUNDING: Final = 1e-9
@@ -281,7 +282,7 @@ def _check_frets(
                 yield "broken-note", note.tick
 
         now = times[index]
-        releases = [end for end in releases if end + _SUSTAIN_GAP - _ROUNDING > now]
+        releases = [end for end in releases if end + SUSTAIN_GAP - _ROUNDING > now]
         if any(end <= now + _ROUNDING for end in releases):
             yield "bad-sustain-gap", note.tick
 

@@ -79,6 +79,7 @@ def edit_chart(
     *,
     add: Iterable[ChartEvent] = (),
     header: _Header | None = None,
+    drop_bad_lines: bool = False,
 ) -> FileEdit:
     """Plan changes to the events in a ``.chart`` file.
 
@@ -92,6 +93,8 @@ def edit_chart(
             with, or ``None`` to remove it. Events cannot move to another section.
         add: New events, for sections that already exist.
         header: New values for the ``[Song]`` section. ``None`` removes one.
+        drop_bad_lines: Remove lines in event sections that are not events,
+            which games skip. Blank lines are kept.
 
     Returns:
         The planned change. Call ``save`` on it to write it.
@@ -128,10 +131,12 @@ def edit_chart(
         if name == "Song":
             lines += _edit_header(block, values, text, notes)
             values = {}
-        elif change is None and name not in new:
+        elif not name or (change is None and name not in new and not drop_bad_lines):
             lines += block
         else:
-            lines += _edit_events(name, block, change, new.pop(name, []), text, notes)
+            lines += _edit_events(
+                name, block, change, new.pop(name, []), text, notes, drop_bad_lines
+            )
     if new:
         raise ValueError(f"the chart has no section called {next(iter(new))!r}")
     if not notes:
@@ -165,14 +170,20 @@ def _edit_events(
     new: list[ChartEvent],
     text: TextFile,
     notes: list[str],
+    drop_bad_lines: bool = False,
 ) -> list[str]:
     end = _end(block)
     body: list[tuple[int, str]] = []
     tick = -1
     moved = bool(new)
     for line in block[:end]:
-        match = _EVENT.fullmatch(split_ending(line)[0])
+        content = split_ending(line)[0]
+        match = _EVENT.fullmatch(content)
         if match is None:
+            bare = content.strip()
+            if drop_bad_lines and bare and bare != "{" and not bare.startswith("["):
+                notes.append(f"[{name}] removed unreadable line {bare!r}")
+                continue
             body.append((tick, line))  # Stays with the event before it.
             continue
         event = ChartEvent(name, int(match[2]), match[3], match[4])

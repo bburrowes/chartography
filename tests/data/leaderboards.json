@@ -1,30 +1,254 @@
 [
-  {"pack": "Guitar Hero III", "folder": "Eric Johnson - Cliffs Of Dover", "instrument": "GUITAR", "base_score": 66272, "score_without_sp": 267007, "note_bonus": 2480, "star_power": 73564},
-  {"pack": "Guitar Hero World Tour", "folder": "Michael Jackson - Beat It", "instrument": "GUITAR", "base_score": 54294, "score_without_sp": 213260, "note_bonus": 1630, "star_power": 45964},
-  {"pack": "Guitar Hero III", "folder": "Living Colour - Cult Of Personality", "instrument": "GUITAR", "base_score": 69016, "score_without_sp": 278341, "note_bonus": 2556, "star_power": 130596},
-  {"pack": "Guitar Hero III", "folder": "Tenacious D - The Metal", "instrument": "GUITAR", "base_score": 58115, "score_without_sp": 231749, "note_bonus": 1764, "star_power": 73352},
-  {"pack": "Guitar Hero III", "folder": "Weezer - My Name Is Jonas", "instrument": "GUITAR", "base_score": 66667, "score_without_sp": 267129, "note_bonus": 1686, "star_power": 134464},
-  {"pack": "Guitar Hero III", "folder": "Muse - Knights Of Cydonia", "instrument": "GUITAR", "base_score": 106342, "score_without_sp": 426773, "note_bonus": 3834, "star_power": 107900},
-  {"pack": "Guitar Hero III DLC", "folder": "Steve Ouimette - The Devil Went Down to Georgia", "instrument": "GUITAR", "base_score": 175185, "score_without_sp": 698243, "note_bonus": 6174, "star_power": 199636},
-  {"pack": "Guitar Hero III", "folder": "Pearl Jam - Even Flow", "instrument": "GUITAR", "base_score": 66669, "score_without_sp": 267189, "note_bonus": 2094, "star_power": 128104},
-  {"pack": "Guitar Hero III", "folder": "The Rolling Stones - Paint It Black", "instrument": "GUITAR", "base_score": 65986, "score_without_sp": 264336, "note_bonus": 1884, "star_power": 71240},
-  {"pack": "Rock Band 1", "folder": "Radiohead - Creep", "instrument": "GUITAR", "base_score": 48278, "score_without_sp": 190457, "note_bonus": 1762, "star_power": 97244},
-  {"pack": "Guitar Hero III", "folder": "An Endless Sporadic - Impulse", "instrument": "GUITAR", "base_score": 65129, "score_without_sp": 261749, "note_bonus": 2108, "star_power": 109804},
-  {"pack": "Guitar Hero III", "folder": "Disturbed - Stricken", "instrument": "GUITAR", "base_score": 105088, "score_without_sp": 419703, "note_bonus": 2160, "star_power": 163208},
-  {"pack": "Rock Band 2", "folder": "System of a Down - Chop Suey", "instrument": "DRUMS", "base_score": 75025, "score_without_sp": 297205, "note_bonus": 0, "star_power": 72540},
-  {"pack": "Rock Band 2", "folder": "Avenged Sevenfold - Almost Easy (2x Bass Pedal Expert+)", "instrument": "DRUMS", "base_score": 104590, "score_without_sp": 415195, "note_bonus": 0, "star_power": 100520},
-  {"pack": "Rock Band 3 DLC", "folder": "System of a Down - Aerials", "instrument": "DRUMS", "base_score": 69890, "score_without_sp": 276710, "note_bonus": 0, "star_power": 57280},
-  {"pack": "Rock Band 2 DLC", "folder": "Breaking Benjamin - The Diary of Jane (2x Bass Pedal Expert+)", "instrument": "DRUMS", "base_score": 66335, "score_without_sp": 261830, "note_bonus": 0, "star_power": 54740},
-  {"pack": "Rock Band 3", "folder": "Paramore - Misery Business", "instrument": "DRUMS", "base_score": 83200, "score_without_sp": 329635, "note_bonus": 0, "star_power": 85580},
-  {"pack": "Rock Band 3", "folder": "Slipknot - Before I Forget (2x Bass Pedal Expert+)", "instrument": "DRUMS", "base_score": 112145, "score_without_sp": 445115, "note_bonus": 0, "star_power": 99160},
-  {"pack": "Rock Band 2 DLC", "folder": "Slipknot - Duality (2x Bass Pedal Expert+)", "instrument": "DRUMS", "base_score": 113595, "score_without_sp": 451485, "note_bonus": 0, "star_power": 99080},
-  {"pack": "Rock Band 1 DLC", "folder": "Avenged Sevenfold - Afterlife (2x Bass Pedal Expert+)", "instrument": "DRUMS", "base_score": 119345, "score_without_sp": 473780, "note_bonus": 0, "star_power": 116060},
-  {"pack": "Rock Band 1", "folder": "Metallica - Enter Sandman", "instrument": "DRUMS", "base_score": 116755, "score_without_sp": 463450, "note_bonus": 0, "star_power": 107460},
-  {"pack": "Rock Band 1", "folder": "Radiohead - Creep", "instrument": "DRUMS", "base_score": 70885, "score_without_sp": 280255, "note_bonus": 0, "star_power": 85160},
-  {"pack": "Rock Band 3", "folder": "Avenged Sevenfold - Beast and the Harlot (2x Bass Pedal Expert+)", "instrument": "DRUMS", "base_score": 182545, "score_without_sp": 726775, "note_bonus": 0, "star_power": 186020},
-  {"pack": "Guitar Hero World Tour", "folder": "30 Seconds to Mars - The Kill", "instrument": "DRUMS", "base_score": 75205, "score_without_sp": 297565, "note_bonus": 0, "star_power": 27880},
-  {"pack": "Rock Band 2", "folder": "Foo Fighters - Everlong", "instrument": "DRUMS", "base_score": 140745, "score_without_sp": 559275, "note_bonus": 0, "star_power": 121040},
-  {"pack": "Rock Band 2 DLC", "folder": "Avenged Sevenfold - Bat Country (2x Bass Pedal Expert+)", "instrument": "DRUMS", "base_score": 150720, "score_without_sp": 599700, "note_bonus": 0, "star_power": 133460},
-  {"pack": "Rock Band 1 DLC", "folder": "30 Seconds to Mars - The Kill", "instrument": "DRUMS", "base_score": 75110, "score_without_sp": 297185, "note_bonus": 0, "star_power": 63040},
-  {"pack": "Rock Band 2 DLC", "folder": "Evanescence - Bring Me to Life", "instrument": "DRUMS", "base_score": 74735, "score_without_sp": 295730, "note_bonus": 0, "star_power": 68880}
+ {
+  "song": "Eric Johnson - Cliffs Of Dover (Guitar Hero III)",
+  "md5": "d338630be56a92fbc089808017460e14",
+  "instrument": "GUITAR",
+  "base_score": 66272,
+  "score_without_sp": 267007,
+  "note_bonus": 2480,
+  "star_power": 73564
+ },
+ {
+  "song": "Michael Jackson - Beat It (Guitar Hero World Tour)",
+  "md5": "44b35655c4a94de7710ad348a7f7a410",
+  "instrument": "GUITAR",
+  "base_score": 54294,
+  "score_without_sp": 213260,
+  "note_bonus": 1630,
+  "star_power": 45964
+ },
+ {
+  "song": "Living Colour - Cult Of Personality (Guitar Hero III)",
+  "md5": "ca80863b8685893f7096993eca8e062d",
+  "instrument": "GUITAR",
+  "base_score": 69016,
+  "score_without_sp": 278341,
+  "note_bonus": 2556,
+  "star_power": 130596
+ },
+ {
+  "song": "Tenacious D - The Metal (Guitar Hero III)",
+  "md5": "167428774bd6bb2727bb60aac60c0f14",
+  "instrument": "GUITAR",
+  "base_score": 58115,
+  "score_without_sp": 231749,
+  "note_bonus": 1764,
+  "star_power": 73352
+ },
+ {
+  "song": "Weezer - My Name Is Jonas (Guitar Hero III)",
+  "md5": "a91815fac8b799777967df595b13b4ed",
+  "instrument": "GUITAR",
+  "base_score": 66667,
+  "score_without_sp": 267129,
+  "note_bonus": 1686,
+  "star_power": 134464
+ },
+ {
+  "song": "Muse - Knights Of Cydonia (Guitar Hero III)",
+  "md5": "c8afd512390b7fc2f71736ea9e8a5efc",
+  "instrument": "GUITAR",
+  "base_score": 106342,
+  "score_without_sp": 426773,
+  "note_bonus": 3834,
+  "star_power": 107900
+ },
+ {
+  "song": "Steve Ouimette - The Devil Went Down to Georgia (Guitar Hero III DLC)",
+  "md5": "89224dd99b9c70d02875d7be4f55185b",
+  "instrument": "GUITAR",
+  "base_score": 175185,
+  "score_without_sp": 698243,
+  "note_bonus": 6174,
+  "star_power": 199636
+ },
+ {
+  "song": "Pearl Jam - Even Flow (Guitar Hero III)",
+  "md5": "adebbd9fde24e2fcf3d82328c69d0ec2",
+  "instrument": "GUITAR",
+  "base_score": 66669,
+  "score_without_sp": 267189,
+  "note_bonus": 2094,
+  "star_power": 128104
+ },
+ {
+  "song": "The Rolling Stones - Paint It Black (Guitar Hero III)",
+  "md5": "42208e6e19701cdc2075cf2c4f6e7577",
+  "instrument": "GUITAR",
+  "base_score": 65986,
+  "score_without_sp": 264336,
+  "note_bonus": 1884,
+  "star_power": 71240
+ },
+ {
+  "song": "Radiohead - Creep (Rock Band 1)",
+  "md5": "37dbc8a361c3013c1c9acc9c3978e22b",
+  "instrument": "GUITAR",
+  "base_score": 48278,
+  "score_without_sp": 190457,
+  "note_bonus": 1762,
+  "star_power": 97244
+ },
+ {
+  "song": "An Endless Sporadic - Impulse (Guitar Hero III)",
+  "md5": "d7e4947bc8cabbbbb84247595b6909bd",
+  "instrument": "GUITAR",
+  "base_score": 65129,
+  "score_without_sp": 261749,
+  "note_bonus": 2108,
+  "star_power": 109804
+ },
+ {
+  "song": "Disturbed - Stricken (Guitar Hero III)",
+  "md5": "c91aa9f9bb0772ccf73e307aac32812d",
+  "instrument": "GUITAR",
+  "base_score": 105088,
+  "score_without_sp": 419703,
+  "note_bonus": 2160,
+  "star_power": 163208
+ },
+ {
+  "song": "System of a Down - Chop Suey (Rock Band 2)",
+  "md5": "7c8deaf307bd442f86602c93d0d694fd",
+  "instrument": "DRUMS",
+  "base_score": 75025,
+  "score_without_sp": 297205,
+  "note_bonus": 0,
+  "star_power": 72540
+ },
+ {
+  "song": "Avenged Sevenfold - Almost Easy (2x Bass Pedal Expert+) (Rock Band 2)",
+  "md5": "1dce440a28827b7285ea4c3a6fcc39a7",
+  "instrument": "DRUMS",
+  "base_score": 104590,
+  "score_without_sp": 415195,
+  "note_bonus": 0,
+  "star_power": 100520
+ },
+ {
+  "song": "System of a Down - Aerials (Rock Band 3 DLC)",
+  "md5": "4cffb2d70508a9a5d28a7ce15ac183aa",
+  "instrument": "DRUMS",
+  "base_score": 69890,
+  "score_without_sp": 276710,
+  "note_bonus": 0,
+  "star_power": 57280
+ },
+ {
+  "song": "Breaking Benjamin - The Diary of Jane (2x Bass Pedal Expert+) (Rock Band 2 DLC)",
+  "md5": "fd662931cc6105b9da014c1412d6dc13",
+  "instrument": "DRUMS",
+  "base_score": 66335,
+  "score_without_sp": 261830,
+  "note_bonus": 0,
+  "star_power": 54740
+ },
+ {
+  "song": "Paramore - Misery Business (Rock Band 3)",
+  "md5": "f0aaeaaa3c163331a03adaed9d4ed376",
+  "instrument": "DRUMS",
+  "base_score": 83200,
+  "score_without_sp": 329635,
+  "note_bonus": 0,
+  "star_power": 85580
+ },
+ {
+  "song": "Slipknot - Before I Forget (2x Bass Pedal Expert+) (Rock Band 3)",
+  "md5": "5c8056b089373b38fc272824180be26c",
+  "instrument": "DRUMS",
+  "base_score": 112145,
+  "score_without_sp": 445115,
+  "note_bonus": 0,
+  "star_power": 99160
+ },
+ {
+  "song": "Slipknot - Duality (2x Bass Pedal Expert+) (Rock Band 2 DLC)",
+  "md5": "e5546991c017e5b2f6494229ccda1d54",
+  "instrument": "DRUMS",
+  "base_score": 113595,
+  "score_without_sp": 451485,
+  "note_bonus": 0,
+  "star_power": 99080
+ },
+ {
+  "song": "Avenged Sevenfold - Afterlife (2x Bass Pedal Expert+) (Rock Band 1 DLC)",
+  "md5": "bfcc9af2ea0118668bf0442e0ff28cbc",
+  "instrument": "DRUMS",
+  "base_score": 119345,
+  "score_without_sp": 473780,
+  "note_bonus": 0,
+  "star_power": 116060
+ },
+ {
+  "song": "Metallica - Enter Sandman (Rock Band 1)",
+  "md5": "6a533d8cb1d21840552dc4bbc2f80238",
+  "instrument": "DRUMS",
+  "base_score": 116755,
+  "score_without_sp": 463450,
+  "note_bonus": 0,
+  "star_power": 107460
+ },
+ {
+  "song": "Radiohead - Creep (Rock Band 1)",
+  "md5": "37dbc8a361c3013c1c9acc9c3978e22b",
+  "instrument": "DRUMS",
+  "base_score": 70885,
+  "score_without_sp": 280255,
+  "note_bonus": 0,
+  "star_power": 85160
+ },
+ {
+  "song": "Avenged Sevenfold - Beast and the Harlot (2x Bass Pedal Expert+) (Rock Band 3)",
+  "md5": "f909395393926aa4e7a97780b5db12e0",
+  "instrument": "DRUMS",
+  "base_score": 182545,
+  "score_without_sp": 726775,
+  "note_bonus": 0,
+  "star_power": 186020
+ },
+ {
+  "song": "30 Seconds to Mars - The Kill (Guitar Hero World Tour)",
+  "md5": "021aba03579a004ea8cd70e90b4d414b",
+  "instrument": "DRUMS",
+  "base_score": 75205,
+  "score_without_sp": 297565,
+  "note_bonus": 0,
+  "star_power": 27880
+ },
+ {
+  "song": "Foo Fighters - Everlong (Rock Band 2)",
+  "md5": "28246291a634c4feec8664ef62267136",
+  "instrument": "DRUMS",
+  "base_score": 140745,
+  "score_without_sp": 559275,
+  "note_bonus": 0,
+  "star_power": 121040
+ },
+ {
+  "song": "Avenged Sevenfold - Bat Country (2x Bass Pedal Expert+) (Rock Band 2 DLC)",
+  "md5": "df5aa84bd0eaa9f81eb6c752003b15d8",
+  "instrument": "DRUMS",
+  "base_score": 150720,
+  "score_without_sp": 599700,
+  "note_bonus": 0,
+  "star_power": 133460
+ },
+ {
+  "song": "30 Seconds to Mars - The Kill (Rock Band 1 DLC)",
+  "md5": "02ddf63e8bbc2bb3b996f7e2a91d9f5c",
+  "instrument": "DRUMS",
+  "base_score": 75110,
+  "score_without_sp": 297185,
+  "note_bonus": 0,
+  "star_power": 63040
+ },
+ {
+  "song": "Evanescence - Bring Me to Life (Rock Band 2 DLC)",
+  "md5": "8e858ac203bc9aa5ef8fa9f005765a8f",
+  "instrument": "DRUMS",
+  "base_score": 74735,
+  "score_without_sp": 295730,
+  "note_bonus": 0,
+  "star_power": 68880
+ }
 ]

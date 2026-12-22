@@ -1,44 +1,62 @@
-"""Loads real songs. Skipped unless CHARTOGRAPHY_CORPUS names their folders.
+"""Loads official charts. Skipped unless CHARTOGRAPHY_CORPUS names folders that hold them.
+
+Official charts never change, so the tests can rely on what is in them. Each is
+known by the MD5 of its chart file, as Clone Hero's leaderboards know songs, so
+the folders can be laid out in any way. Other charts in them are ignored. The
+list of official charts is in data/official_charts.json, made by
+tools/official_charts.py.
 
 Uses a fixed sample unless CHARTOGRAPHY_CORPUS_FULL=1. Songs are only read.
 """
 
+import hashlib
 import json
-import operator
 import os
 import random
 from concurrent.futures import ProcessPoolExecutor
 from functools import cache
 from pathlib import Path
-from typing import Any, cast
+from typing import Any
 
 import pytest
 
 import chartography
-from chartography import ChartParseError, Difficulty, Instrument, TempoMap, Track, TrackKey
-from chartography.analysis.rules import CLONE_HERO
-from chartography.analysis.scoring import solo_bonuses
+from chartography import ChartParseError, Difficulty, Instrument, TrackKey
 from chartography.analysis.starpower import PathSettings, average_multiplier
-from chartography.model import AnyTrack, DrumKit, DrumNote
+from chartography.io import choose_chart
 
 CORPUS = os.environ.get("CHARTOGRAPHY_CORPUS", "")
+DATA = Path(__file__).parent / "data"
 SAMPLE_SIZE = 200
 MAX_WORKERS = 4
 
 pytestmark = pytest.mark.skipif(not CORPUS, reason="CHARTOGRAPHY_CORPUS is not set")
 
+OFFICIAL: dict[str, str] = {
+    md5: game
+    for game, hashes in json.loads((DATA / "official_charts.json").read_text("utf-8")).items()
+    for md5 in hashes
+}
+
 
 @cache
-def all_charts() -> list[Path]:
-    found = []
+def official_charts() -> dict[str, Path]:
+    """Every official chart in CHARTOGRAPHY_CORPUS, by its MD5."""
+    found = {}
     for root in filter(None, CORPUS.split(os.pathsep)):
-        for folder, _, files in os.walk(root):
-            found += [Path(folder, f) for f in files if f.lower() in ("notes.chart", "notes.mid")]
-    return sorted(found)
+        for folder, _, names in os.walk(root):
+            chosen = choose_chart(names)
+            if chosen is None:
+                continue
+            path = Path(folder, chosen)
+            md5 = hashlib.md5(path.read_bytes()).hexdigest()
+            if md5 in OFFICIAL:
+                found.setdefault(md5, path)
+    return found
 
 
 def find_charts(suffix: str) -> list[Path]:
-    found = [path for path in all_charts() if path.suffix.lower() == suffix]
+    found = sorted(path for path in official_charts().values() if path.suffix.lower() == suffix)
     if os.environ.get("CHARTOGRAPHY_CORPUS_FULL") != "1" and len(found) > SAMPLE_SIZE:
         found = random.Random(0).sample(found, SAMPLE_SIZE)
     return found
@@ -55,29 +73,34 @@ def try_load(path: Path) -> str | None:
     return None
 
 
+def test_official_charts_are_known() -> None:
+    assert len(OFFICIAL) > 3000  # The list was not lost or cut short.
+    leaderboard = json.loads((DATA / "leaderboards.json").read_text("utf-8"))
+    assert all(facts["md5"] in OFFICIAL for facts in leaderboard)
+
+
 @pytest.mark.parametrize("suffix", [".chart", ".mid"])
-def test_real_songs_load(suffix: str) -> None:
+def test_official_charts_load(suffix: str) -> None:
     charts = find_charts(suffix)
     if not charts:
-        pytest.skip(f"no {suffix} files in CHARTOGRAPHY_CORPUS")
+        pytest.skip(f"no official {suffix} files in CHARTOGRAPHY_CORPUS")
     with ProcessPoolExecutor(min(MAX_WORKERS, os.cpu_count() or 1)) as pool:
         failures = [failure for failure in pool.map(try_load, charts, chunksize=8) if failure]
     assert not failures, f"{len(failures)} of {len(charts)} failed:\n" + "\n".join(failures[:20])
 
 
-REAL_SCORES = json.loads((Path(__file__).parent / "data" / "leaderboards.json").read_text("utf-8"))
+REAL_SCORES = json.loads((DATA / "leaderboards.json").read_text("utf-8"))
 
 
-@pytest.mark.parametrize("facts", REAL_SCORES, ids=lambda f: f"{f['folder']} {f['instrument']}")
+@pytest.mark.parametrize("facts", REAL_SCORES, ids=lambda f: f"{f['song']} {f['instrument']}")
 def test_scoring_agrees_with_the_leaderboards(facts: dict[str, Any]) -> None:
     """Compare with the best full combos on Clone Hero's leaderboards.
 
     They were played without the modifier that adds double kicks.
     """
-    parts = (facts["pack"], facts["folder"])
-    chart = next((path for path in all_charts() if path.parts[-3:-1] == parts), None)
+    chart = official_charts().get(facts["md5"])
     if chart is None:
-        pytest.skip(f"{facts['folder']} is not in CHARTOGRAPHY_CORPUS")
+        pytest.skip(f"{facts['song']} is not in CHARTOGRAPHY_CORPUS")
     key = TrackKey(Instrument[facts["instrument"]], Difficulty.EXPERT)
     song = chartography.load(chart, tracks=[key])
     settings = PathSettings(double_kick=False)
@@ -89,47 +112,3 @@ def test_scoring_agrees_with_the_leaderboards(facts: dict[str, Any]) -> None:
     star_power = result.optimal_score - result.score_without_sp
     # Nobody can beat the best path, but on these charts someone comes close.
     assert facts["star_power"] <= star_power <= facts["star_power"] * 1.02
-
-
-def load_glitch(instrument: Instrument) -> tuple[AnyTrack, TempoMap]:
-    folder = ("Portraits - Vaguely Western (FA) [Misc, Fig, Python]", "02. Glitch")
-    chart = next((path for path in all_charts() if path.parts[-3:-1] == folder), None)
-    if chart is None:
-        pytest.skip("Portraits - Glitch is not in CHARTOGRAPHY_CORPUS")
-    song = chartography.load(chart)
-    return song.tracks[TrackKey(instrument, Difficulty.EXPERT)], song.tempo_map
-
-
-def load_glitch_drums() -> tuple[Track[DrumNote], TempoMap]:
-    drums, tempo_map = load_glitch(Instrument.DRUMS)
-    return cast(Track[DrumNote], drums), tempo_map
-
-
-# Real full combos without star power. On drums, every dynamic was hit and double
-# kicks were on.
-
-
-def test_drums_are_read_well_enough_to_match_a_real_score() -> None:
-    drums, _ = load_glitch_drums()
-    assert drums.drum_kit is DrumKit.FOUR_LANE_PRO
-    hits = [flags for note in drums.notes for _, _, flags in note.pads]
-    points = [CLONE_HERO.points_for_drum(flags, pro=True) for flags in hits]
-    combo = [min(4, count // 10 + 1) for count in range(1, len(hits) + 1)]
-    assert sum(points) == 98_930  # The game shows an average of 3.963x.
-    assert sum(map(operator.mul, points, combo)) == 392_130
-
-
-def test_scoring_matches_a_real_score() -> None:
-    drums, tempo_map = load_glitch_drums()
-    result = average_multiplier(drums, tempo_map)
-    assert result.score_without_sp == 392_130
-    assert result.base_score == 98_930
-    assert result.average is not None and result.average > 4
-
-
-def test_guitar_scoring_matches_a_real_score() -> None:
-    guitar, tempo_map = load_glitch(Instrument.GUITAR)
-    solos = sum(solo.points for solo in solo_bonuses(guitar))
-    result = average_multiplier(guitar, tempo_map)
-    # This was a bot run, which does not get the bonus for playing cleanly.
-    assert result.score_without_sp - result.note_bonus + solos == 184_177

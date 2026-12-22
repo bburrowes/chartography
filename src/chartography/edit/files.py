@@ -20,7 +20,7 @@ class FileEdit:
         path: File to change.
         before: Contents when the change was planned, or ``None`` if the file
             does not exist yet and saving creates it.
-        after: Contents to write.
+        after: Contents to write, or ``None`` if saving removes the file.
         changes: What is different, one line for each change.
 
     Example:
@@ -32,12 +32,19 @@ class FileEdit:
           a: 1 -> 2
         >>> FileEdit(Path("song.ini"), None, b"a = 1").creates
         True
+        >>> FileEdit(Path("old.ini"), b"a = 1", None).removes
+        True
     """
 
     path: Path
     before: bytes | None = field(repr=False)
-    after: bytes = field(repr=False)
+    after: bytes | None = field(repr=False)
     changes: tuple[str, ...] = ()
+
+    def __post_init__(self) -> None:
+        """Refuse an edit that makes no sense."""
+        if self.before is None and self.after is None:
+            raise ValueError("an edit cannot both create and remove a file")
 
     @property
     def changed(self) -> bool:
@@ -64,6 +71,19 @@ class FileEdit:
             False
         """
         return self.before is None
+
+    @property
+    def removes(self) -> bool:
+        """Whether saving would remove the file.
+
+        Returns:
+            ``True`` if the file goes away. With a backup, a copy is kept there.
+
+        Example:
+            >>> FileEdit(Path("song.ini"), b"a = 1", b"a = 2").removes
+            False
+        """
+        return self.after is None
 
     def __str__(self) -> str:
         """Describe the change over several lines."""
@@ -97,13 +117,33 @@ class FileEdit:
         elif self.path.read_bytes() != self.before:
             raise ChartError(f"the file has changed since this edit was planned: {self.path}")
         if backup is not None and self.before is not None:
-            full = self.path.resolve()
-            drive = "".join(c if c.isalnum() else "_" for c in full.drive.rstrip(":"))
-            copy = _long(Path(backup, drive, *full.parts[1:]))
+            copy = _long(backup_path(backup, self.path))
             if not copy.exists():
                 copy.parent.mkdir(parents=True, exist_ok=True)
                 _replace(copy, self.before)
-        _replace(_long(self.path), self.after)
+        if self.after is None:
+            os.remove(_long(self.path))
+        else:
+            _replace(_long(self.path), self.after)
+
+
+def backup_path(backup: str | PathLike[str], path: str | PathLike[str]) -> Path:
+    """Where ``FileEdit.save`` keeps the original of a file in a backup folder.
+
+    Args:
+        backup: The backup folder.
+        path: The file.
+
+    Returns:
+        The copy's path: the file's full path, inside the backup folder.
+
+    Example:
+        >>> backup_path("Backup", "D:/Songs/Example/song.ini").parts[-4:]  # doctest: +SKIP
+        ('D', 'Songs', 'Example', 'song.ini')
+    """
+    full = Path(path).resolve()
+    drive = "".join(c if c.isalnum() else "_" for c in full.drive.rstrip(":"))
+    return Path(backup, drive, *full.parts[1:])
 
 
 def _long(path: Path) -> Path:

@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import os
 import re
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
 from os import PathLike
 from pathlib import Path
 from typing import Final
@@ -157,6 +157,24 @@ def _problem(
     return Diagnostic(severity or _SEVERITIES[code], code, message, source=source)
 
 
+def ini_files(names: Iterable[str]) -> list[str]:
+    """The ``.ini`` files that could hold a song's information.
+
+    Windows keeps folder settings in a hidden ``desktop.ini``, which is left out.
+
+    Args:
+        names: File names in a song folder.
+
+    Returns:
+        The names of ``.ini`` files, without ``desktop.ini``.
+
+    Example:
+        >>> ini_files(["song.ini", "desktop.ini", "notes.chart"])
+        ['song.ini']
+    """
+    return [n for n in names if n.lower().endswith(".ini") and n.lower() != "desktop.ini"]
+
+
 def _with_types(names: list[str], types: tuple[str, ...]) -> list[str]:
     return [name for name in names if name.lower().endswith(types)]
 
@@ -182,7 +200,7 @@ def _check_chart_files(names: list[str]) -> Iterator[Diagnostic]:
 def _read_ini(folder: Path, names: list[str]) -> tuple[dict[str, str] | None, list[Diagnostic]]:
     """Read the values in ``song.ini``, along with problems in finding them."""
     found = []
-    files = _with_types(names, (".ini",))
+    files = ini_files(names)
     for name in files:
         if name != "song.ini":
             found.append(_problem("invalid-ini", 'File is not named "song.ini"', name))

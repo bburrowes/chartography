@@ -4,10 +4,33 @@ version = "0.1.0"
 description = "Load, analyse and draw Clone Hero and YARG charts"
 readme = "README.md"
 requires-python = ">=3.11"
+license = "MIT"
+license-files = ["LICENSE", "THIRD_PARTY_NOTICES.md"]
+authors = [{ name = "Bryan Burrowes" }]
+keywords = ["clone hero", "yarg", "rhythm game", "chart", "midi", "star power", "guitar hero"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Games/Entertainment",
+    "Topic :: Multimedia :: Sound/Audio :: MIDI",
+    "Topic :: Software Development :: Libraries",
+    "Typing :: Typed",
+]
 dependencies = []
 
 [project.optional-dependencies]
 viz = ["pillow>=10"]
+
+[project.urls]
+Homepage = "https://github.com/bburrowes/chartography"
+Source = "https://github.com/bburrowes/chartography"
+Issues = "https://github.com/bburrowes/chartography/issues"
 
 [dependency-groups]
 dev = ["mypy>=1.11", "pdoc>=15", "pytest>=8", "ruff>=0.6"]

@@ -8,13 +8,17 @@ Load, analyse and draw rhythm game charts for Clone Hero and YARG.
 > for drums and fretted instruments. So do checking charts for mistakes, working
 > through a whole library, and standardising packs before release. Vocals are loaded, but not scored or drawn.
 
-## Setup
+## Install
 
 ```
-uv sync --all-extras
+pip install chartography          # or: uv add chartography
+pip install "chartography[viz]"   # with drawing
 ```
 
-Drawing needs Pillow, which is in the optional `viz` extra. Everything else works without it.
+Drawing needs Pillow, which is in the optional `viz` extra. Everything else has no
+dependencies. Python 3.11 or later.
+
+To work on chartography itself, clone it and run `uv sync --all-extras`.
 
 ## Intended use
 
@@ -141,13 +145,13 @@ uv run pdoc -d google chartography -o site    # write it as HTML
 ```
 
 To compare chart reading and mistake checking with scan-chart, which needs
-Node.js, see [tools/scan_chart/compare.py](tools/scan_chart/compare.py).
+Node.js, see [tools/scan_chart/compare.py](https://github.com/bburrowes/chartography/blob/main/tools/scan_chart/compare.py).
 
 To test against real songs, set `CHARTOGRAPHY_CORPUS` to one or more folders
 separated by `;` on Windows or `:` elsewhere. Only official charts are used, because
 they never change. They are found by the MD5 of the chart file, so the folders can
 be laid out in any way, and other charts in them are ignored. The list of official
-charts is in [tests/data/official_charts.json](tests/data/official_charts.json); remake
+charts is in [tests/data/official_charts.json](https://github.com/bburrowes/chartography/blob/main/tests/data/official_charts.json); remake
 it with `uv run python tools/official_charts.py <folder of games>`. A fixed sample is
 loaded unless `CHARTOGRAPHY_CORPUS_FULL=1` is also set. Songs are only read, never
 changed.
@@ -163,3 +167,9 @@ changed.
   for the list of slurs that `mark_explicit` downloads.
 - [CHOpt](https://github.com/GenericMadScientist/CHOpt) by GenericMadScientist, for showing
   how Clone Hero scores and star power work. No code is copied from it.
+
+## License
+
+MIT. See [LICENSE](https://github.com/bburrowes/chartography/blob/main/LICENSE). The checks ported from scan-chart keep its MIT
+notice, in [THIRD_PARTY_NOTICES.md](https://github.com/bburrowes/chartography/blob/main/THIRD_PARTY_NOTICES.md); both files are also in
+the package.

@@ -28,6 +28,12 @@ from chartography.model import (
 
 _EMPTY: Final[Mapping[str, int]] = MappingProxyType({})
 
+
+def _empty() -> Mapping[str, int]:
+    """An empty mapping that cannot be changed. Python 3.11 refuses one as a default."""
+    return _EMPTY
+
+
 # Names for people of the modifiers counted in ``TrackStats.modifiers``.
 _NOTE_FLAGS: Final = {
     NoteFlag.FLIP: "Forced (flipped)",
@@ -97,9 +103,9 @@ class TrackStats:
     star_power_phrases: int = 0
     solos: int = 0
     open_notes: int = 0
-    lanes: Mapping[str, int] = field(default=_EMPTY)
-    modifiers: Mapping[str, int] = field(default=_EMPTY)
-    phrases: Mapping[str, int] = field(default=_EMPTY)
+    lanes: Mapping[str, int] = field(default_factory=_empty)
+    modifiers: Mapping[str, int] = field(default_factory=_empty)
+    phrases: Mapping[str, int] = field(default_factory=_empty)
     sustain_seconds: float = 0.0
     longest_sustain_seconds: float = 0.0
     first_note_seconds: float = 0.0

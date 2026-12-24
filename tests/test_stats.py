@@ -175,3 +175,11 @@ def test_density() -> None:
     assert nps_curve(guitar(), TEMPO) == []
     with pytest.raises(ValueError, match="window"):
         nps_curve(track, TEMPO, window=0)
+
+
+def test_density_of_vocals() -> None:
+    # The same eight notes, sung: a vocal part is measured as a track is.
+    part = VocalTrack(Instrument.VOCALS, [VocalNote(tick * 48, 24, 60, "la") for tick in range(8)])
+    curve = dict(nps_curve(part, TEMPO))
+    assert curve[0.5] == 8 and curve[1.25] == 2
+    assert nps_curve(VocalTrack(Instrument.HARMONY_1), TEMPO) == []

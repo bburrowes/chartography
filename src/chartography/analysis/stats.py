@@ -329,12 +329,13 @@ def vocal_stats(part: VocalTrack) -> VocalStats:
 
 
 def nps_curve(
-    track: AnyTrack, tempo_map: TempoMap, *, window: float = 1.0
+    track: AnyTrack | VocalTrack, tempo_map: TempoMap, *, window: float = 1.0
 ) -> list[tuple[float, float]]:
-    """Measure notes per second through a track.
+    """Measure notes per second through a track or a vocal part.
 
     Args:
-        track: Track to measure.
+        track: Track to measure, or lead vocals or a harmony, whose notes are
+            its syllables.
         tempo_map: Timing for the song.
         window: Seconds to average over.
 

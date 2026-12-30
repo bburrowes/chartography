@@ -107,7 +107,8 @@ exactly as they are.
 
 - `edit_ini` sets, adds or removes any value in `song.ini`. With `create=True`, it makes a
   `song.ini` for a song that has none, starting from what the chart says.
-- `edit_chart` changes, adds or removes events in a `.chart` file.
+- `edit_chart` changes, adds or removes events in a `.chart` file. With `create=True`, it can
+  also add sections for new difficulties.
 - `edit_midi` does the same for notes and text in a `.mid` file. Tempo, time signatures and
   SysEx events are kept as they are. If a pack has both formats, check `path.suffix` of each
   `scan` entry to choose between the two.

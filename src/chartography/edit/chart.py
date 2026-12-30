@@ -80,6 +80,7 @@ def edit_chart(
     add: Iterable[ChartEvent] = (),
     header: _Header | None = None,
     drop_bad_lines: bool = False,
+    create: bool = False,
 ) -> FileEdit:
     """Plan changes to the events in a ``.chart`` file.
 
@@ -91,10 +92,12 @@ def edit_chart(
         change: Called with each event outside the ``[Song]`` section. Returns
             the event to keep it, a changed copy, several events to replace it
             with, or ``None`` to remove it. Events cannot move to another section.
-        add: New events, for sections that already exist.
+        add: New events, for sections that already exist unless ``create`` is set.
         header: New values for the ``[Song]`` section. ``None`` removes one.
         drop_bad_lines: Remove lines in event sections that are not events,
             which games skip. Blank lines are kept.
+        create: Make the sections that ``add`` needs and the chart does not have,
+            such as ``HardSingle`` for a new difficulty. They go at the end of the file.
 
     Returns:
         The planned change. Call ``save`` on it to write it.
@@ -137,14 +140,31 @@ def edit_chart(
             lines += _edit_events(
                 name, block, change, new.pop(name, []), text, notes, drop_bad_lines
             )
-    if new:
+    if new and not create:
         raise ValueError(f"the chart has no section called {next(iter(new))!r}")
+    if new and lines and not split_ending(lines[-1])[1]:
+        lines[-1] += text.newline
+    for name, events in new.items():
+        lines += _new_section(name, events, text, notes)
     if not notes:
         return FileEdit(path, before, before)
     text.lines = lines
     after = text.encode()
     read_chart(after)  # Raises if the chart no longer loads.
     return FileEdit(path, before, after, tuple(notes))
+
+
+def _new_section(
+    name: str, events: list[ChartEvent], text: TextFile, notes: list[str]
+) -> list[str]:
+    """Write a section that the chart did not have."""
+    check_single_line(name, "section")
+    if not name or name != name.strip() or "[" in name or "]" in name:
+        raise ValueError(f"not a usable section name: {name!r}")
+    notes.append(f"[{name}] added with {len(events)} events")
+    ordered = sorted(events, key=lambda event: event.tick)
+    body = [f"  {_format(event)}" for event in ordered]
+    return [line + text.newline for line in (f"[{name}]", "{", *body, "}")]
 
 
 def _sections(lines: list[str]) -> list[tuple[str, list[str]]]:

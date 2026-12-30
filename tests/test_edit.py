@@ -196,6 +196,42 @@ def test_moved_and_added_events_are_put_in_order(song: Path) -> None:
     ]
 
 
+@pytest.mark.parametrize("newline", [b"\n", b"\r\n"])
+@pytest.mark.parametrize("ending", [True, False])
+def test_new_sections_go_at_the_end(song: Path, newline: bytes, ending: bool) -> None:
+    path = song / "notes.chart"
+    before = (CHART if ending else CHART.rstrip()).replace(b"\n", newline)
+    path.write_bytes(before)
+    notes = [
+        ChartEvent("HardSingle", 384, "N", "2 0"),
+        ChartEvent("HardSingle", 0, "N", "0 96"),
+        ChartEvent("EasySingle", 0, "N", "1 0"),
+    ]
+    edit = edit_chart(path, add=notes, create=True)
+    added = b"[HardSingle]\n{\n  0 = N 0 96\n  384 = N 2 0\n}\n[EasySingle]\n{\n  0 = N 1 0\n}\n"
+    assert edit.after == before + (b"" if ending else newline) + added.replace(b"\n", newline)
+    assert edit.changes == (
+        "[HardSingle] added with 2 events",
+        "[EasySingle] added with 1 events",
+    )
+
+
+def test_new_sections_have_to_be_asked_for(song: Path) -> None:
+    path = song / "notes.chart"
+    with pytest.raises(ValueError, match="no section called 'HardSingle'"):
+        edit_chart(path, add=[ChartEvent("HardSingle", 0, "N", "0 0")])
+    for name in ("", " HardSingle", "Hard]Single", "Hard\nSingle"):
+        with pytest.raises(ValueError):
+            edit_chart(path, add=[ChartEvent(name, 0, "N", "0 0")], create=True)
+
+
+def test_creating_adds_to_a_section_that_exists(song: Path) -> None:
+    path = song / "notes.chart"
+    event = ChartEvent("ExpertSingle", 480, "N", "3 0")
+    edit = edit_chart(path, add=[event], create=True)
+    assert edit.after == edit_chart(path, add=[event]).after
+
+
 def test_changing_the_header(song: Path) -> None:
     header = {"Name": "New", "Player2": "rhythm", "Charter": "Me", "Offset": 0}
     edit = edit_chart(song, header=header)
